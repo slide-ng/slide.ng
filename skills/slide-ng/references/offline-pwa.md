@@ -14,7 +14,7 @@ pwa: true # or pwa: build
 - Needs HTTPS or `localhost`.
 - Icons come from `public/icon.png`, else `public/icon.svg`, else a local `favicon` file in `public/`, else the slide.ng icons. A picture of your own is drawn with Chromium; without it the build warns and goes on with no icons.
 - Fonts are self-hosted by default with `pwa`.
-- A new build gets a new cache name, so visitors get the new version on their next visit.
+- A new build gets a new cache name, so visitors get the new version on their next visit. The name carries the deck's address, so decks on one origin keep separate caches, and the files are read from the network, not from the browser's own copy.
 - Not verified: updating an installed PWA, how long a browser keeps the store.
 
 <!-- verify -->

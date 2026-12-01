@@ -228,11 +228,13 @@ export class ClicksContext {
 
   // ngOnInit runs for the slide's own template before the views of the components in it, so clicks inside a component
   // register after the slide's later clicks. Slidev numbers them in document order; do the same once everything is there.
-  // Only when every registered element can be placed again (otherwise the arrival order is kept).
+  // Everything that registers clicks also calls track(), so every one of them can be placed again.
   private inDocumentOrder() {
-    const keys = [...this.relativeSizeMap.keys()];
-    if (keys.length < 2 || keys.some((k) => !this.placers.has(k))) return;
+    const keys = [...this.placers.keys()];
+    if (keys.length < 2) return;
     const el = (k: unknown) => this.placers.get(k)!.el;
+    // An element taken out of the page (a `slide-ng-switch unmount` child) has no place to compare: keep the arrival order.
+    if (keys.some((k) => el(k).getRootNode() !== el(keys[0]).getRootNode())) return;
     const sorted = [...keys].sort((a, b) =>
       el(a).compareDocumentPosition(el(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
     );

@@ -47,14 +47,33 @@ function entryOnly(ctx, deck) {
   }
 }
 
-/** Parses `text` as the new content of `file`, checks the slides against `expected` (fingerprints), then writes it. */
-async function commit(ctx, file, text, expected) {
+// Edit tools run one after the other: in the dev server through its write queue (`ctx.serial`, shared with the side editor's
+// saves), else through one queue per deck. A tool that only reads does not wait.
+const tails = new Map();
+function queued(ctx, job) {
+  if (ctx.serial) return ctx.serial(job);
+  const run = (tails.get(ctx.entry) ?? Promise.resolve()).then(job, job);
+  tails.set(ctx.entry, run);
+  return run;
+}
+const editing = (run) => (ctx, args) => queued(ctx, () => run(ctx, args));
+
+/**
+ * Parses `text` as the new content of `file`, checks the slides against `expected` (fingerprints), then writes it.
+ * `base` is the text of the file the edit was made from: when the file is not that any more (the editor, git or the side
+ * editor saved meanwhile) nothing is written, so that save is not lost.
+ */
+async function commit(ctx, file, base, text, expected) {
   const check = await load(ctx, { [file]: text });
   const got = check.slides.map(fingerprint);
   if (got.length !== expected.length || got.some((g, i) => g !== expected[i])) {
     throw new Error('the edit would change other slides than intended, so nothing was written');
   }
   await assertNoWidening(ctx, file, text);
+  if (readFileSync(file, 'utf8') !== base)
+    throw new Error(
+      'the file changed while the edit was prepared, so nothing was written; try again',
+    );
   safeWrite(file, text);
   return check;
 }
@@ -132,11 +151,12 @@ export const TOOLS = [
       no: slideNo,
       markdown: z.string().describe('the new text of the slide, without a trailing --- separator'),
     },
-    async run(ctx, { no, markdown }) {
+    run: editing(async (ctx, { no, markdown }) => {
       const deck = await load(ctx);
       const slide = pick(deck, no);
       const file = writableFile(ctx, slide);
-      const text = replaceSource(readFileSync(file, 'utf8'), slide.source, markdown).text;
+      const base = readFileSync(file, 'utf8');
+      const text = replaceSource(base, slide.source, markdown).text;
       // The other slides must look the same afterwards, and this one may change.
       const expected = deck.slides.map(fingerprint);
       const after = await load(ctx, { [file]: text });
@@ -145,8 +165,8 @@ export const TOOLS = [
           'the new text is not exactly one slide (it has --- separators between slides); use insert_slide to add slides',
         );
       expected[no - 1] = fingerprint(after.slides[no - 1]);
-      return summary(await commit(ctx, file, text, expected), no);
-    },
+      return summary(await commit(ctx, file, base, text, expected), no);
+    }),
   },
   {
     name: 'insert_slide',
@@ -162,9 +182,10 @@ export const TOOLS = [
         .optional()
         .describe('frontmatter keys such as { layout: "center" }'),
     },
-    async run(ctx, { after, markdown, frontmatter }) {
+    run: editing(async (ctx, { after, markdown, frontmatter }) => {
       const deck = await load(ctx);
       entryOnly(ctx, deck);
+      const base = readFileSync(ctx.entry, 'utf8');
       const head =
         frontmatter && Object.keys(frontmatter).length
           ? `---\n${stringify(frontmatter)}---\n`
@@ -172,7 +193,7 @@ export const TOOLS = [
       // Markdown that brings its own frontmatter block (as get_slide gives it) is used as it is.
       const own = !frontmatter && /^---[ \t]*\n[\s\S]*?\n---[ \t]*(\n|$)/.test(markdown.trim());
       const text = insertSlide(
-        readFileSync(ctx.entry, 'utf8'),
+        base,
         deck.slides.map((s) => s.source),
         after,
         own ? markdown.trim() : `${head}\n${markdown.trim()}`,
@@ -180,48 +201,50 @@ export const TOOLS = [
       const check = await load(ctx, { [ctx.entry]: text });
       const expected = deck.slides.map(fingerprint);
       expected.splice(after, 0, fingerprint(check.slides[after] ?? {}));
-      return summary(await commit(ctx, ctx.entry, text, expected), after + 1);
-    },
+      return summary(await commit(ctx, ctx.entry, base, text, expected), after + 1);
+    }),
   },
   {
     name: 'remove_slide',
     description: 'Remove a slide (not slide 1, which carries the headmatter).',
     schema: { no: slideNo },
-    async run(ctx, { no }) {
+    run: editing(async (ctx, { no }) => {
       const deck = await load(ctx);
       entryOnly(ctx, deck);
+      const base = readFileSync(ctx.entry, 'utf8');
       const text = removeSlide(
-        readFileSync(ctx.entry, 'utf8'),
+        base,
         deck.slides.map((s) => s.source),
         no,
       );
       const expected = deck.slides.map(fingerprint);
       expected.splice(no - 1, 1);
-      const after = await commit(ctx, ctx.entry, text, expected);
+      const after = await commit(ctx, ctx.entry, base, text, expected);
       // Name the slide that was removed, not the one that now has its number.
       return {
         slides: after.slides.length,
         removed: { no, title: deck.slides[no - 1]?.title ?? null },
       };
-    },
+    }),
   },
   {
     name: 'move_slide',
     description:
       'Move slide `from` so that it becomes slide `to` (slide 1 cannot be moved, nor anything before it).',
     schema: { from: slideNo, to: slideNo },
-    async run(ctx, { from, to }) {
+    run: editing(async (ctx, { from, to }) => {
       const deck = await load(ctx);
       entryOnly(ctx, deck);
+      const base = readFileSync(ctx.entry, 'utf8');
       const text = moveSlide(
-        readFileSync(ctx.entry, 'utf8'),
+        base,
         deck.slides.map((s) => s.source),
         from,
         to,
       );
       const expected = deck.slides.map(fingerprint);
       expected.splice(to - 1, 0, ...expected.splice(from - 1, 1));
-      return summary(await commit(ctx, ctx.entry, text, expected), to);
-    },
+      return summary(await commit(ctx, ctx.entry, base, text, expected), to);
+    }),
   },
 ];

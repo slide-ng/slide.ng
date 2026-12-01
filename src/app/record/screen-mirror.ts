@@ -1,4 +1,12 @@
-import { Component, ElementRef, effect, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { T } from '../i18n/t';
 
 // Shows a shared screen or window in the presenter's main pane (Slidev's ScreenCaptureMirror),
@@ -14,6 +22,7 @@ export class ScreenMirror {
   private video = viewChild<ElementRef<HTMLVideoElement>>('video');
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.stop());
     effect(() => {
       const el = this.video()?.nativeElement;
       if (el) el.srcObject = this.stream();

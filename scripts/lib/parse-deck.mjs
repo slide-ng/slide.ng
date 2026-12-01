@@ -23,11 +23,23 @@ import { describeYamlError } from './yaml-errors.mjs';
 import { frontmatterSlip } from './frontmatter-slips.mjs';
 import { slideLine } from './slide-line.mjs';
 
+// The parser keeps one preparser loader for the whole process, so two loads at once would read each other's: they take turns.
+let loading = Promise.resolve();
+function loadTurn(loader, ...args) {
+  const run = loading.then(() => {
+    injectPreparserExtensionLoader(loader);
+    return load(...args);
+  });
+  loading = run.catch(() => {});
+  return run;
+}
+
 // `sources` is optional: a { path: text } map that replaces reading files (used by tests).
 // `options.theme` is the `--theme` flag. `options.base` is a headmatter the file's own goes over (the entry file's, for a
 // translation listed in its `languages`). The result has `roots` (theme, addons, the deck's own folder), a headmatter
 // with the themes' defaults under it (see roots.mjs), and `ownHeadmatter`, the file's headmatter as written. For the entry
 // file that is over the deck's config file, if it has one (lib/deck-config.mjs; `config` says where its keys are).
+// `options.onRead({ files, missing })` is called as soon as the files are read, before anything can throw about their content.
 export async function parseDeck(file = 'slides.md', sources, options = {}) {
   const entry = resolve(file);
   if (!sources && !existsSync(entry))
@@ -37,7 +49,7 @@ export async function parseDeck(file = 'slides.md', sources, options = {}) {
   // slide-ng.config.yaml next to the entry file; a translation has the entry file's in `options.base` already.
   const config = options.base ? null : readDeckConfig(dirname(entry), sources);
   // setup/preparser.ts of the roots: the parser asks for them once it has read the headmatter (which says which roots there are).
-  injectPreparserExtensionLoader(async (_, headmatter, filepath, mode) => {
+  const loader = async (_, headmatter, filepath, mode) => {
     const found = resolveRoots({
       deckRoot: dirname(entry),
       headmatter: { ...options.base, ...config?.headmatter, ...headmatter },
@@ -45,10 +57,15 @@ export async function parseDeck(file = 'slides.md', sources, options = {}) {
     });
     const deckHeadmatter = config ? overlayHeadmatter(config.headmatter, headmatter) : headmatter;
     return preparserExtensions(found, { filepath, headmatter: deckHeadmatter, mode });
-  });
+  };
   let data;
   try {
-    data = await load({ userRoot: dirname(entry), roots: [dirname(entry)] }, entry, sources);
+    data = await loadTurn(
+      loader,
+      { userRoot: dirname(entry), roots: [dirname(entry)] },
+      entry,
+      sources,
+    );
   } catch (e) {
     // The headmatter is parsed strictly; its line is counted from the YAML, so say where that is in the file. It runs from the
     // first line after the opening --- to the next ---.
@@ -59,6 +76,17 @@ export async function parseDeck(file = 'slides.md', sources, options = {}) {
     const { line, message } = describeYamlError(e, raw, 2, 'headmatter');
     throw new Error(`${entry}:${line}: the headmatter is not valid YAML: ${message}`, { cause: e });
   }
+  // Import problems (missing file, circular import, bad range) are collected by the parser.
+  // The dev server shows them in the page too (`importProblems`), and watches for a missing file to be made (`missing`).
+  const importProblems = [];
+  const missing = [];
+  for (const md of Object.values(data.markdownFiles))
+    for (const e of md.errors ?? []) {
+      importProblems.push(`${md.filepath}:${e.row}: ${e.message}`);
+      const notFound = /^Imported markdown file not found: (.+)$/.exec(e.message);
+      if (notFound) missing.push(notFound[1]);
+    }
+  options.onRead?.({ files: Object.keys(data.markdownFiles), missing });
   const problems = [...(config?.problems ?? [])];
   // The parser gives the headmatter the first slide's heading as `title` when it has none; the config file's comes first.
   const written = { ...data.entry?.slides[0]?.frontmatter };
@@ -236,16 +264,6 @@ export async function parseDeck(file = 'slides.md', sources, options = {}) {
     );
   });
 
-  // Import problems (missing file, circular import, bad range) are collected by the parser.
-  // The dev server shows them in the page too (`importProblems`), and watches for a missing file to be made (`missing`).
-  const importProblems = [];
-  const missing = [];
-  for (const md of Object.values(data.markdownFiles))
-    for (const e of md.errors ?? []) {
-      importProblems.push(`${md.filepath}:${e.row}: ${e.message}`);
-      const notFound = /^Imported markdown file not found: (.+)$/.exec(e.message);
-      if (notFound) missing.push(notFound[1]);
-    }
   problems.push(...importProblems);
   // The parser leaves out slides with `hide:` or `disabled:`; their routeAlias names no slide, so links to it are worth a warning.
   const hiddenAliases = Object.values(data.markdownFiles)

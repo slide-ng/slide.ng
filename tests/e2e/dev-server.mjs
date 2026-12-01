@@ -8,6 +8,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { WebSocket } from 'ws';
 import { launch, reporter } from './browser.mjs';
+import { onInterrupt } from './cleanup.mjs';
+import { restore } from './deck.mjs';
+import { startDev, waitForDev } from './dev-run.mjs';
 
 const WORK = 'tests/e2e/dev/work.md',
   SNIPPET = 'tests/e2e/dev/work-snippet.ts',
@@ -17,44 +20,22 @@ const cleanup = () => {
   for (const f of [WORK, SNIPPET]) rmSync(f, { force: true });
   rmSync(DIR, { recursive: true, force: true });
 };
+onInterrupt(() => (cleanup(), restore()));
 const fresh = () => {
   copyFileSync('tests/e2e/dev/slides.md', WORK);
   copyFileSync('tests/e2e/dev/snippet.ts', SNIPPET);
 };
 const read = () => readFileSync(WORK, 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// detached = own process group, so the dev runner and everything it started can be stopped together.
-function startDev(port, extra = [], capture = false) {
-  const dev = spawn('npm', ['start', '--', '--port', String(port), ...extra], {
-    stdio: ['ignore', capture ? 'pipe' : 'ignore', 'ignore'],
-    detached: true,
-    env: { ...process.env, SLIDES_FILE: WORK },
+// A saved note or a changed deck is rebuilt and the page reloads: `mark` sets a mark on the page before the change, and
+// `untilReloaded` waits until the mark is gone, which is the reload itself and not a guess at how long the build takes.
+const mark = (page) =>
+  page.evaluate(() => {
+    window.__rebuilt = true;
   });
-  const stop = () => {
-    try {
-      process.kill(-dev.pid, 'SIGTERM');
-    } catch {
-      /* already gone */
-    }
-  };
-  process.on('exit', stop);
-  let output = '';
-  dev.stdout?.on('data', (d) => (output += d));
-  stop.output = () => output;
-  return stop;
-}
-async function waitFor(url) {
-  for (let i = 0; i < 180; i++) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {
-      /* not up yet */
-    }
-    await sleep(1000);
-  }
-  throw new Error(`${url} did not start`);
-}
+const untilReloaded = (page) =>
+  page.waitForFunction(() => window.__rebuilt === undefined, null, { timeout: 60000 });
+
 const waitForFile = async (check, ms = 15000) => {
   for (let i = 0; i < ms / 250; i++) {
     if (check(read())) return true;
@@ -108,7 +89,7 @@ const api = (port, path, { method = 'GET', headers = {}, body } = {}) =>
     redirect: 'manual',
   });
 
-let browser, stop;
+let browser, dev;
 try {
   fresh();
   browser = await launch();
@@ -116,8 +97,8 @@ try {
   // ===================================================================== local dev server
   const PORT = 4220,
     base = `http://localhost:${PORT}`;
-  stop = startDev(PORT);
-  await waitFor(base);
+  dev = await startDev({ port: PORT, deck: WORK });
+  await waitForDev(dev);
   const page = await open(browser, `${base}/2`);
   await page.evaluate(() => {
     window.__marker = 'alive';
@@ -397,6 +378,7 @@ try {
     (await page.locator('#note-editor').inputValue()) === '',
   );
   await page.locator('#note-editor').click();
+  await mark(page);
   await page.keyboard.type('Edited in the presenter.\n[click] After the click.');
   t.ok(
     'typing a note saves it as the slide note in the markdown file',
@@ -410,14 +392,13 @@ try {
       read().includes('# Two') &&
       read().includes('# Three'),
   );
-  // The note is part of the generated deck: wait for the rebuild, then leave editing.
+  // The note is part of the generated deck: the rebuild reloads the page, which opens the editor again; then leave editing.
+  await untilReloaded(page);
   await page.waitForFunction(
     () => document.querySelector('#note-editor')?.value.includes('After the click.'),
     null,
     { timeout: 30000 },
   );
-  await sleep(2500);
-  await page.waitForSelector('#note-editor', { timeout: 30000 });
   await page.locator('#note-editor').press('Escape');
   await page.waitForSelector('.slidev-note-click-mark', { timeout: 30000 });
   t.ok(
@@ -499,6 +480,7 @@ try {
       (await firstNote.evaluate((e) => e === document.activeElement)) &&
       read() === beforeKeys,
   );
+  await mark(page);
   await firstNote.dblclick();
   await page.locator('.overview-note-edit').waitFor({ timeout: 10000 });
   await page.locator('.overview-note-edit').fill('Said in the overview.');
@@ -525,7 +507,7 @@ try {
         () => false,
       ),
   );
-  await sleep(4000); // the deck is rebuilt and the page reloads
+  await untilReloaded(page); // the deck is rebuilt
   await page.goto(`${base}/notes-edit`);
   const area = page.locator('#notes-edit-text');
   await page.waitForFunction(
@@ -544,6 +526,7 @@ try {
     notesText,
   );
   const beforeNotes = read();
+  await mark(page);
   await area.fill(notesText.replace(/--- #3\n$/, '--- #3\n\nTyped for three.\n'));
   t.ok(
     'typing in /notes-edit saves the changed note into its slide',
@@ -553,7 +536,7 @@ try {
     'and leaves the other slides as they were',
     read().trimEnd() === `${beforeNotes.trimEnd()}\n\n<!--\nTyped for three.\n-->`,
   );
-  await sleep(4000);
+  await untilReloaded(page);
   await page.waitForFunction(
     () => document.querySelector('#notes-edit-status')?.dataset.status === 'saved',
     null,
@@ -561,7 +544,11 @@ try {
   );
   const afterThree = read();
   await area.fill((await area.inputValue()).replace('--- #2', 'two'));
-  await sleep(1500);
+  await page.waitForFunction(
+    () => document.querySelector('#notes-edit-status')?.dataset.status === 'invalid',
+    null,
+    { timeout: 15000 },
+  );
   t.ok(
     '/notes-edit refuses a text whose --- #N lines changed, and writes nothing',
     (await page.locator('#notes-edit-status').getAttribute('data-status')) === 'invalid' &&
@@ -575,13 +562,14 @@ try {
     null,
     { timeout: 60000 },
   );
+  await mark(page);
   await area.fill((await area.inputValue()).replace('Typed for three.', 'Arrow --> here.'));
   t.ok(
     '/notes-edit writes --> in a note as -- >',
     await waitForFile((s) => s.includes('<!--\nArrow -- > here.\n-->')),
     read().slice(-80),
   );
-  await sleep(4000); // the deck is rebuilt and the page reloads
+  await untilReloaded(page); // the deck is rebuilt
   // Keys typed while the page reads the notes again after a reload are kept (the notes answer late here).
   await page.waitForFunction(
     () => document.querySelector('#notes-edit-status')?.dataset.status === 'saved',
@@ -589,11 +577,17 @@ try {
     { timeout: 60000 },
   );
   await page.evaluate(() => {
-    const text = document.querySelector('#notes-edit-text').value.replace('here.', 'here. draft');
+    const shown = document.querySelector('#notes-edit-text').value;
+    const text = shown.replace('here.', 'here. draft');
     const at = text.indexOf('draft') + 'draft'.length;
+    // `saved` is the notes the page knew from the files: the text is a change of them.
+    const saved = shown
+      .split(/^--- #(\d+)[ \t]*$/m)
+      .filter((_, i) => i > 0 && i % 2 === 0)
+      .map((note) => note.trim());
     sessionStorage.setItem(
       'slide-ng-notes-draft',
-      JSON.stringify({ text, start: at, end: at, at: Date.now() }),
+      JSON.stringify({ text, start: at, end: at, at: Date.now(), saved }),
     );
   });
   await page.route('**/__slide-ng/notes', async (route) => {
@@ -603,6 +597,7 @@ try {
   await page.reload();
   await page.locator('#notes-edit-text:not([disabled])').waitFor({ timeout: 60000 });
   const whileLoading = await page.locator('#notes-edit-status').getAttribute('data-status');
+  await mark(page);
   await page.keyboard.type(' typed', { delay: 50 });
   t.ok(
     '/notes-edit keeps the keys typed while the notes load after a reload',
@@ -611,7 +606,7 @@ try {
     `${whileLoading} ${read().slice(-80)}`,
   );
   await page.unroute('**/__slide-ng/notes');
-  await sleep(4000);
+  await untilReloaded(page);
   // Keys typed before the app has started again (its script answers late here) are kept by index.html and typed in then.
   await page.waitForFunction(
     () => document.querySelector('#notes-edit-status')?.dataset.status === 'saved',
@@ -627,6 +622,7 @@ try {
     timeout: 60000,
   });
   const early = await page.locator('#notes-edit-text').count();
+  await mark(page);
   await page.keyboard.type(' early', { delay: 50 });
   t.ok(
     '/notes-edit keeps the keys typed before the app is back after a reload',
@@ -635,7 +631,7 @@ try {
     `${early} ${read().slice(-80)}`,
   );
   await page.unroute('**/main.js');
-  await sleep(4000);
+  await untilReloaded(page);
   // Keys pressed on another page while the draft is still fresh are not typed into the notes when /notes-edit opens by a link.
   await page.goto(`${base}/entry`);
   await page.locator('a[href$="/notes-edit"]').waitFor({ timeout: 60000 });
@@ -719,12 +715,13 @@ try {
       generatorReloaded && unclosed(generatorReloaded),
       JSON.stringify(generatorReloaded),
     );
+    await mark(page);
     writeFileSync(WORK, good);
     await errPage.waitForFunction(() => !document.querySelector('vite-error-overlay'), null, {
       timeout: 60000,
     });
     await errPage.close();
-    await sleep(3000);
+    await untilReloaded(page);
   }
 
   // ---- bad requests, through the proxy
@@ -834,15 +831,14 @@ try {
     ).status === 403,
   );
   await page.close();
-  stop();
-  await sleep(2000);
+  await dev.stop();
 
   // ===================================================================== --remote with a password
   fresh();
   const RPORT = 4221,
     rbase = `http://127.0.0.1:${RPORT}`;
-  stop = startDev(RPORT, ['--remote=secret']);
-  await waitFor(rbase);
+  dev = await startDev({ port: RPORT, deck: WORK, args: ['--remote=secret'] });
+  await waitForDev(dev, rbase);
   t.ok('--remote: no password, no session', (await api(RPORT, '/session')).status === 401);
   const mcpPost = (headers) =>
     fetch(`${rbase}/__mcp`, {
@@ -981,8 +977,7 @@ try {
   );
   await rmcp.close();
   await far.close();
-  stop();
-  await sleep(2000);
+  await dev.stop();
 
   // ===================================================================== --remote without a password: a random one is made
   // (on a deck with `routerMode: hash`, whose addresses have the route and the password after `#/`)
@@ -993,9 +988,9 @@ try {
   );
   const OPORT = 4232,
     obase = `http://127.0.0.1:${OPORT}`;
-  stop = startDev(OPORT, ['--remote'], true);
-  await waitFor(obase);
-  for (let i = 0; i < 40 && !/random one was made/.test(stop.output()); i++) await sleep(250);
+  dev = await startDev({ port: OPORT, deck: WORK, args: ['--remote'] });
+  await waitForDev(dev, obase);
+  for (let i = 0; i < 40 && !/random one was made/.test(dev.output()); i++) await sleep(250);
   // The proxy answers before the companion server is up; wait until /session is answered by the companion itself.
   for (let i = 0; i < 80; i++) {
     const status = await api(OPORT, '/session').then(
@@ -1005,7 +1000,7 @@ try {
     if (status === 401) break;
     await sleep(250);
   }
-  const made = /random one was made for this run: (\S+)/.exec(stop.output())?.[1] ?? '';
+  const made = /random one was made for this run: (\S+)/.exec(dev.output())?.[1] ?? '';
   t.ok(
     '--remote without a password: a random password of 16+ characters is printed',
     made.length >= 16,
@@ -1013,8 +1008,8 @@ try {
   );
   t.ok(
     '--remote without a password: the presenter address carries it, after #/ for a hash deck',
-    stop.output().includes(`/#/presenter/1?password=${encodeURIComponent(made)}`) &&
-      stop.output().includes(`:${OPORT}/#/?password=${encodeURIComponent(made)}`),
+    dev.output().includes(`/#/presenter/1?password=${encodeURIComponent(made)}`) &&
+      dev.output().includes(`:${OPORT}/#/?password=${encodeURIComponent(made)}`),
   );
   // The printed hash address logs in: no password prompt, the WebSocket of the deck is accepted, the password leaves the address.
   const hashContext = await browser.newContext({ viewport: { width: 1000, height: 600 } });
@@ -1078,9 +1073,9 @@ try {
     );
   t.ok(
     '--remote: after 5 wrong passwords the client is locked out, however it fills X-Forwarded-For',
-    statuses.indexOf(429) > 0 &&
-      statuses.slice(0, statuses.indexOf(429)).every((s) => s === 401) &&
-      statuses.slice(statuses.indexOf(429)).every((s) => s === 429),
+    statuses.indexOf(429) === 5 &&
+      statuses.slice(0, 5).every((s) => s === 401) &&
+      statuses.slice(5).every((s) => s === 429),
     statuses.join(),
   );
   const locked = await api(OPORT, '/login', { method: 'POST', body: { password: made } });
@@ -1089,12 +1084,11 @@ try {
   // ===================================================================== a first build that fails
   // The port shows the error page until the build works. Angular checks its port before it builds anything: that check
   // must not make the page step aside, or the browser gets "connection refused" (and a second dev server the port).
-  stop();
-  await sleep(2000);
+  await dev.stop();
   fresh();
   writeFileSync(WORK, read() + '\n\n<foo-barr></foo-barr>\n');
   const FPORT = 4233;
-  stop = startDev(FPORT);
+  dev = await startDev({ port: FPORT, deck: WORK });
   const waitingPage = async () => {
     try {
       const res = await fetch(`http://127.0.0.1:${FPORT}/`);
@@ -1122,9 +1116,8 @@ try {
   t.ok('the error page stays on the port', later.startsWith('503 '), later.slice(0, 40));
 } finally {
   await browser?.close();
-  stop?.();
+  await dev?.stop();
   cleanup();
-  await new Promise((r) => setTimeout(r, 500));
-  spawn('node', ['scripts/generate.mjs'], { stdio: 'ignore' });
+  restore();
 }
 process.exit(t.done());

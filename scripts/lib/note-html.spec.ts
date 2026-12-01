@@ -29,6 +29,16 @@ describe('noteToHtml', () => {
     expect(html).toContain('data-clicks="4"');
   });
 
+  it('leaves [click] in code spans and code blocks as text and does not count it', () => {
+    const html = noteToHtml(
+      'Use the marker `[click]` to step\n\n```md\n[click] shown\n```\n\n[click] real\n[click] next',
+    )!;
+    expect(html).toContain('<code>[click]</code>');
+    expect(html).toContain('[click] shown');
+    expect(html).not.toContain('&lt;span');
+    expect(html.match(/data-clicks="(\d+)"/g)).toEqual(['data-clicks="1"', 'data-clicks="2"']);
+  });
+
   it('markers inside list items stay in the list', () => {
     const html = noteToHtml('- [click] first\n- [click] second')!;
     expect(html).toMatch(

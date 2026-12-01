@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { maskCode } from './fences.mjs';
 import { safeFetch } from './safe-fetch.mjs';
 
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -88,16 +89,23 @@ export async function downloadImage(url, warn, fetchImpl, options = {}) {
 
 /**
  * Replaces each downloaded address in `text` by its new relative address (relative to the page's <base>).
- * An address is replaced only as a whole: `a.png` inside `a.png?v=2` is left alone.
+ * An address is replaced only as a whole: `a.png` inside `a.png?v=2` is left alone. The addresses are looked for in `scan`
+ * (the same text, or one with the same offsets and parts blanked out, such as code).
  */
-export function rewriteAddresses(text, mapping) {
+export function rewriteAddresses(text, mapping, scan = text) {
   // Longest first, so an address that starts like another one is not cut.
   const urls = Object.keys(mapping).sort((a, b) => b.length - a.length);
   if (!urls.length) return text;
   const escaped = urls.map((u) => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   // An address ends where the text around it ends it: space, bracket, quote or end of text (a backslash in JSON).
   const whole = new RegExp(`(${escaped.join('|')})(?=$|[\\s)"'<>\\]\\\\])`, 'g');
-  return text.replace(whole, (url) => mapping[url]);
+  let out = '';
+  let last = 0;
+  for (const m of scan.matchAll(whole)) {
+    out += text.slice(last, m.index) + mapping[m[0]];
+    last = m.index + m[0].length;
+  }
+  return out + text.slice(last);
 }
 
 /** Makes sure `folder` exists and holds nothing (it only ever holds what a previous run wrote). */
@@ -124,9 +132,10 @@ export async function bundleRemoteAssets(
       .filter(([, v]) => typeof v === 'string')
       .map(([k, v]) => `${k}: ${v}`)
       .join('\n');
+  // An address in a code sample is text to show: it is not downloaded and not rewritten.
   const texts = slides.map(
     (s) =>
-      `${s.content}\n${keys(s.frontmatter)}\n${JSON.stringify(s.frontmatter).replace(/\\"/g, '"')}`,
+      `${maskCode(s.content)}\n${keys(s.frontmatter)}\n${JSON.stringify(s.frontmatter).replace(/\\"/g, '"')}`,
   );
   const urls = [...new Set(texts.flatMap(findRemoteImages))];
   emptyFolder(folder);
@@ -140,9 +149,9 @@ export async function bundleRemoteAssets(
     mapping[url] = `${FOLDER}/${image.name}`;
   }
   for (const slide of slides) {
-    slide.content = rewriteAddresses(slide.content, mapping);
+    slide.content = rewriteAddresses(slide.content, mapping, maskCode(slide.content));
     slide.frontmatter = JSON.parse(rewriteAddresses(JSON.stringify(slide.frontmatter), mapping));
-    slide.note = slide.note && rewriteAddresses(slide.note, mapping);
+    slide.note = slide.note && rewriteAddresses(slide.note, mapping, maskCode(slide.note));
   }
   return Object.keys(mapping).length;
 }

@@ -1,4 +1,12 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { focusWhileOpen } from '../lib/dialog-focus';
 import { Nav } from '../lib/nav';
@@ -6,6 +14,10 @@ import { Ui } from '../lib/ui-state';
 import { T } from '../i18n/t';
 import { IconBtn } from './icon-btn';
 import { Thumbnail } from './thumbnail';
+
+// How many cards a row holds: n columns fit while n * card + (n - 1) * gap <= room (the grid's gap is 32 px).
+export const overviewColumns = (room: number, card: number) =>
+  Math.max(1, Math.floor((room + 32) / (card + 32)));
 
 // The slide overview (key `o`, Slidev's QuickOverview): every slide as a live thumbnail.
 // Click a card to go there. Arrows move the highlight, Enter goes, Escape closes (see shortcuts.ts).
@@ -39,14 +51,20 @@ export class Overview {
   constructor() {
     focusWhileOpen(this.ui.overview, () => this.dialog());
     effect(() => {
-      // Every time the overview opens, highlight the slide on screen, and tell the keys how wide a row is.
+      // Every time the overview opens, highlight the slide on screen.
       if (!this.ui.overview()) return;
-      untracked(() => {
-        this.ui.overviewPage.set(this.nav.no());
-        this.ui.overviewColumns.set(
-          Math.max(1, Math.floor((this.width() - this.padding()) / (this.cardWidth() + 32))),
-        );
-      });
+      untracked(() => this.ui.overviewPage.set(this.nav.no()));
+    });
+    // Tell the keys how wide a row is, when the overview opens and when the window is resized: the columns the browser laid
+    // out, or the count from the widths where it laid out none.
+    afterRenderEffect(() => {
+      if (!this.ui.overview()) return;
+      const room = this.width() - this.padding();
+      const card = this.cardWidth();
+      const grid = document.getElementById('overview-grid');
+      const tracks = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ') : [];
+      const laidOut = tracks.length > 0 && tracks.every((track) => /^[\d.]+px$/.test(track));
+      this.ui.overviewColumns.set(laidOut ? tracks.length : overviewColumns(room, card));
     });
     // The arrow keys move the highlight (Ui.overviewPage); once the focus is in the overview it moves with it, so a screen
     // reader says which slide is highlighted. Just opened, the dialog itself keeps the focus.

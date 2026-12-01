@@ -250,6 +250,7 @@ default; `src/app/i18n/en.ts` holds it and is the source of truth for the keys. 
 | `editor.saving`        | Saving...                                                             |
 | `editor.error`         | Could not save                                                        |
 | `editor.conflict`      | Changed in the file, not saved: copy your text and reopen the slide   |
+| `drag.conflict`        | Not saved: the slide changed in the file. Reload the page.            |
 | `editor.problem`       | slides.md could not be read, showing the last good version: {problem} |
 | `editor.problemSlides` | Some slides could not be read and are left out: {problem}             |
 | `dev.password`         | Password for this slide.ng session                                    |

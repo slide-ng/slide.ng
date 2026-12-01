@@ -31,9 +31,11 @@ export class SlideNgDragArrow implements Extract<DragTarget, { kind: 'arrow' }> 
   private grab: { x: number; y: number; start: Arrow } | null = null;
 
   constructor() {
+    if (this.editable) this.state.watch(this.slideNo);
     effect(() => {
       const text =
-        this.state.savedPos(this.slideNo, this.site()) ?? resolvePos(this.slideNo, this.pos());
+        this.state.savedPos(this.slideNo, this.site(), this.pos()) ??
+        resolvePos(this.slideNo, this.pos());
       const a = parseArrow(text);
       if (a) this.value.set(a);
       this.known.set(!!a);
@@ -67,6 +69,6 @@ export class SlideNgDragArrow implements Extract<DragTarget, { kind: 'arrow' }> 
   }
 
   commit() {
-    this.state.save(this.slideNo, this.site(), formatArrow(this.value()));
+    this.state.save(this.slideNo, this.site(), formatArrow(this.value()), this.pos());
   }
 }

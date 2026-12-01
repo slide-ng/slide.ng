@@ -45,6 +45,7 @@ export class Drawings {
 
   private drauu: Drauu | null = null;
   private loading = false; // true while drauu.load() runs: its 'changed' event is not a drawing action
+  private layers = 0; // counts attach and detach calls, so a late attach can see that it is out of date
   private lastMode: ToolMode = 'stylus';
   private scale = 1;
 
@@ -55,7 +56,7 @@ export class Drawings {
 
   constructor() {
     if (!this.available) return;
-    startPersistence(this.config.persist);
+    startPersistence(this.config.persist, this.syncUp);
     // A drawing from another window of the current slide: show it.
     const destroyRef = inject(DestroyRef);
     const stopListening = this.sync.onRemoteDrawings((patch) => {
@@ -85,7 +86,9 @@ export class Drawings {
 
   /** Called by the drawing layer once its <svg> is in the page. */
   async attach(svg: SVGSVGElement, area: HTMLElement) {
+    const mine = ++this.layers;
     const { createDrauu } = await import('drauu');
+    if (mine !== this.layers) return; // the layer was removed (or replaced) while the library loaded
     const drauu = createDrauu({ brush: { ...this.brush() }, coordinateTransform: false });
     drauu.mount(svg, area);
     drauu.on('start', () => this.isDrawing.set(true));
@@ -99,6 +102,7 @@ export class Drawings {
   }
 
   detach() {
+    this.layers++;
     this.drauu?.unmount();
     this.drauu = null;
   }

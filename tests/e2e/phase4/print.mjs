@@ -1,17 +1,11 @@
 // The /print page: every slide stacked, optional click steps, a range, dark mode, the paper size.
-import { consoleProblem } from '../../console-problem.mjs';
-export async function run({ t, base, browser, problems }) {
+export async function run({ t, base, newPage }) {
   // This page has no #hud, so it is opened and awaited here.
   async function printPage(query, scheme = 'light') {
-    const page = await browser.newPage({
+    const page = await newPage({
       viewport: { width: 1280, height: 720 },
       colorScheme: scheme,
     });
-    page.on('console', (m) => {
-      const problem = consoleProblem(m);
-      if (problem) problems.push(problem);
-    });
-    page.on('pageerror', (e) => problems.push(String(e)));
     await page.goto(`${base}/print${query}`);
     await page.waitForSelector('[data-slide-ng-print="ready"]', { timeout: 20000 });
     await page.waitForFunction(() => !document.querySelector('[data-slide-ng-waitfor]'), null, {
@@ -153,7 +147,7 @@ export async function run({ t, base, browser, problems }) {
   await page.close();
 
   // Slidev's address of a print page: /3?print=true
-  page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page = await newPage({ viewport: { width: 1280, height: 720 } });
   await page.goto(`${base}/3?print=clicks&range=3`);
   await page.waitForSelector('[data-slide-ng-print="ready"]');
   t.ok(

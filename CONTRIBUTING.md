@@ -17,24 +17,24 @@ npm start            # dev server for the repository's own slides.md, http://loc
 
 `npm install` also sets `core.hooksPath` to `.githooks` and `commit.template` to `.gitmessage`, unless you already set them. The hooks are small:
 
-- `pre-commit` formats the staged files with Prettier. It skips a file that also has unstaged changes.
+- `pre-commit` formats the staged files with Prettier. It skips a file that also has unstaged changes, and does nothing for `git commit <path>`: run `npm run format` first.
 - `commit-msg` warns when the message does not follow the [commit message guidelines](docs/contributing/commit-message-guidelines.md). It never blocks the commit.
 
 ## Commands
 
-| command               | what it does                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `npm run lint`        | ESLint over `src`, `scripts` and `tests`                                                                  |
-| `npm run format`      | Prettier, writes changes (`npm run format:check` only checks)                                             |
-| `npm run build`       | generates the slides and builds the app                                                                   |
-| `npm test`            | unit tests                                                                                                |
-| `npm run test:e2e`    | builds several decks and checks them in a real browser                                                    |
-| `npm run test:dev`    | the generator's watching and memory, then the dev server: live updates, write-back, drawings, remote mode |
-| `npm run test:export` | the command line: export, build, offline, themes, create, MCP                                             |
-| `npm run test:skills` | builds the code samples of the agent skill (also part of `test:export`)                                   |
+| command                | what it does                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `npm run lint`         | ESLint over `src`, `scripts` and `tests`                                                                  |
+| `npm run format`       | Prettier, writes changes (`npm run format:check` only checks)                                             |
+| `npm run build`        | generates the slides and builds the app                                                                   |
+| `npm test`             | unit tests                                                                                                |
+| `npm run test:e2e`     | builds several decks and checks them in a real browser                                                    |
+| `npm run test:dev`     | the generator's watching and memory, then the dev server: live updates, write-back, drawings, remote mode |
+| `npm run test:export`  | the command line: export, build, offline, themes, create, MCP                                             |
+| `npm run test:skills`  | builds the code samples of the agent skill (also part of `test:export`)                                   |
+| `npm run check:skills` | fails when a document changed after the agent skill was synced with it                                    |
 
 Chromium keeps its sandbox on. In a container or as root it refuses to start, so run the export tests with `SLIDE_NG_NO_SANDBOX=1`.
-| `npm run check:skills` | fails when a document changed after the agent skill was synced with it |
 
 The browser suites use Chromium through `playwright-core`. Set `CHROME_PATH` to a Chromium or Chrome binary, or install one with `npx playwright-core install chromium`.
 Before a pull request, run lint, format check, build and `npm test`, plus the browser suites your change can affect. CI runs all of them.

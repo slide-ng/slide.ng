@@ -1,20 +1,10 @@
 // `npm run test:e2e` (second half): builds tests/e2e/showcase/slides.md (a deck that uses every feature)
 // and checks it in a real browser. The topic files in showcase/ do the checking.
-import { execSync } from 'node:child_process';
 import { launch, reporter, serve } from './browser.mjs';
+import { buildDecks } from './deck.mjs';
 import { makeContext } from './helpers.mjs';
 
-const ng = 'node node_modules/@angular/cli/bin/ng.js build --output-path dist/showcase';
-if (!process.env.SKIP_BUILD) {
-  try {
-    execSync(`node scripts/generate.mjs && ${ng}`, {
-      stdio: 'inherit',
-      env: { ...process.env, SLIDES_FILE: 'tests/e2e/showcase/slides.md' },
-    });
-  } finally {
-    execSync('node scripts/generate.mjs', { stdio: 'ignore' }); // put the generated files of the normal deck back
-  }
-}
+await buildDecks([['showcase', 'tests/e2e/showcase/slides.md']]);
 const { server, port } = await serve('dist/showcase/browser');
 const browser = await launch();
 const t = reporter();

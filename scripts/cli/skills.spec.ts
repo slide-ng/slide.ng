@@ -2,18 +2,27 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { cpSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { skillsCommand } from './skills.mjs';
 
 let pkg: string;
 let project: string;
-const run = (args: string[]) => skillsCommand(args, { packageRoot: pkg, project });
+const run = (args: string[], copy?: typeof cpSync) =>
+  skillsCommand(args, { packageRoot: pkg, project, copy });
+// A copy that stops after its first file (Ctrl+C, a full disk).
+const failing: typeof cpSync = (_from, to) => {
+  mkdirSync(join(to as string, 'references'), { recursive: true });
+  writeFileSync(join(to as string, 'references/core-cli.md'), 'half');
+  throw new Error('disk full');
+};
 
 beforeEach(() => {
   pkg = mkdtempSync(join(tmpdir(), 'slide-ng-skill-pkg-'));
@@ -51,6 +60,22 @@ describe('skills install', () => {
       'not the slide-ng skill',
     );
     expect(existsSync(join(other, 'notes.txt'))).toBe(true);
+  });
+  it('keeps the old copy when the new one cannot be made whole', async () => {
+    await run(['install']);
+    writeFileSync(join(pkg, 'skills/slide-ng/SKILL.md'), '---\nname: slide-ng\n---\n# v2\n');
+    await expect(run(['install', '--force'], failing)).rejects.toThrow('disk full');
+    const target = join(project, '.agents/skills/slide-ng');
+    expect(readFileSync(join(target, 'SKILL.md'), 'utf8')).toContain('v1');
+    expect(readdirSync(join(project, '.agents/skills'))).toEqual(['slide-ng']);
+    await run(['install', '--force']);
+    expect(readFileSync(join(target, 'SKILL.md'), 'utf8')).toContain('v2');
+  });
+  it('leaves nothing behind when a first install stops half way, so the next one works', async () => {
+    await expect(run(['install'], failing)).rejects.toThrow('disk full');
+    expect(existsSync(join(project, '.agents/skills/slide-ng'))).toBe(false);
+    await run(['install']);
+    expect(existsSync(join(project, '.agents/skills/slide-ng/SKILL.md'))).toBe(true);
   });
   it('refuses a folder outside the project', async () => {
     await expect(run(['install', '--dir', '../elsewhere'])).rejects.toThrow('outside the project');

@@ -27,6 +27,13 @@ function listFiles(dir, base = dir) {
   });
 }
 
+// Writes `source` to `target` unless that file holds it already.
+function copyFile(source, target) {
+  if (existsSync(target) && readFileSync(target).equals(source)) return;
+  mkdirSync(join(target, '..'), { recursive: true });
+  writeFileSync(target, source);
+}
+
 /**
  * Makes `to` hold the same files as `from`: new and changed files are written, and files only in `to` are removed when `prune`.
  * `rewrite` gives other text for some source files (by their full path), copied instead of the file.
@@ -36,10 +43,7 @@ export function syncTree(from, to, prune = true, rewrite = new Map()) {
   for (const file of wanted) {
     const text = rewrite.get(join(from, file));
     const source = text === undefined ? readFileSync(join(from, file)) : Buffer.from(text);
-    const target = join(to, file);
-    if (existsSync(target) && readFileSync(target).equals(source)) continue;
-    mkdirSync(join(target, '..'), { recursive: true });
-    writeFileSync(target, source);
+    copyFile(source, join(to, file));
   }
   if (prune && existsSync(to))
     for (const file of listFiles(to)) if (!wanted.has(file)) rmSync(join(to, file));
@@ -59,7 +63,7 @@ export function syncRoots(roots, generated, rewrite = new Map(), warn = () => {}
   // The folders of roots that are gone, and the public files of the last run, are cleared first (public is rebuilt from all roots).
   for (const id of readdirSync(target))
     if (!roots.some((r) => r.id === id)) rmSync(join(target, id), { recursive: true });
-  const publicWanted = new Set();
+  const publicFiles = new Map(); // file -> the root folder it comes from; a later root replaces an earlier one
 
   const result = roots.map((root) => {
     const folders = ROOT_FOLDERS.filter(
@@ -78,13 +82,14 @@ export function syncRoots(roots, generated, rewrite = new Map(), warn = () => {}
         continue;
       }
       if (folder === 'public') {
-        syncTree(from, publicDir, false);
-        listFiles(from).forEach((f) => publicWanted.add(f));
+        listFiles(from).forEach((f) => publicFiles.set(f, from));
       } else syncTree(from, join(target, root.id, folder), true, rewrite);
     }
     return { id: root.id, folders };
   });
+  for (const [file, from] of publicFiles)
+    copyFile(readFileSync(join(from, file)), join(publicDir, file));
   for (const file of listFiles(publicDir))
-    if (!publicWanted.has(file)) rmSync(join(publicDir, file));
+    if (!publicFiles.has(file)) rmSync(join(publicDir, file));
   return result;
 }

@@ -26,6 +26,8 @@ export class WakeLock {
   /** True while the browser really holds the lock. */
   readonly held = signal(false);
   private sentinel: WakeLockSentinel | null = null;
+  /** A request is waiting for the browser's answer: a second one would leave a lock nobody can release. */
+  private requesting = false;
   /** The lock may be asked for: at once, or in a frame after the reader used the deck. */
   private readonly armed = signal(!inject(IN_FRAME));
 
@@ -59,9 +61,11 @@ export class WakeLock {
   }
 
   private async acquire() {
-    if (this.sentinel) return;
+    if (this.sentinel || this.requesting) return;
+    this.requesting = true;
     try {
       const sentinel = await navigator.wakeLock.request('screen');
+      this.requesting = false;
       // The setting was switched off while the browser was answering: do not keep the lock.
       if (!this.enabled()) {
         await sentinel.release();
@@ -75,6 +79,8 @@ export class WakeLock {
       this.held.set(true);
     } catch {
       /* refused (hidden tab, battery saver): the setting stays on, `held` stays false */
+    } finally {
+      this.requesting = false;
     }
   }
 

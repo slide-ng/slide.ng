@@ -5,6 +5,8 @@ import { assertNoCalledValues, warnUncalledGlobals } from './global-context.mjs'
 import { COMPONENTS, LAYOUTS } from './registry.mjs';
 import { layoutName } from './layouts.mjs';
 import { extractStyles, scopeCss } from './scoped-style.mjs';
+import { maskCode } from './fences.mjs';
+import { footnoteDefs } from './footnotes.mjs';
 import { splitSlots } from './slots.mjs';
 import { attr } from './protect.mjs';
 import { toTemplate } from './to-template.mjs';
@@ -33,10 +35,7 @@ export const slideClass = (no) => `Slide${pad(no)}`;
 // Code samples are left alone (Angular keeps whitespace inside <pre> itself).
 // `Status: @if (on) { yes } @else { no }` is shown as text: control flow must start its own line. Say so (code samples aside).
 export function warnInlineControlFlow(markdown, no) {
-  const prose = markdown
-    .replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, '')
-    .replace(/`[^`\n]*`/g, '');
-  for (const line of prose.split('\n')) {
+  for (const line of maskCode(markdown).split('\n')) {
     const at = line.search(/@(?:if|for|switch|defer)\s*\(/);
     if (at > 0 && line.slice(0, at).trim() && !/^\s*\}/.test(line))
       console.warn(
@@ -154,7 +153,8 @@ function openTag(def, frontmatter) {
 }
 
 // The slide body. `::name::` lines cut it into slots; a named slot is projected into the layout.
-function body(markdown, def, no, ctx, layout) {
+function body(markdown, def, no, base, layout) {
+  const ctx = { ...base, footnoteDefs: footnoteDefs(markdown) }; // a note may be defined in another slot than its use
   return splitSlots(markdown)
     .map(([name, text]) => {
       if (name === 'default') return toTemplate(text, ctx);

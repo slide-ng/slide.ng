@@ -201,7 +201,7 @@ For a PDF of the whole deck use the download button (above) or `slide-ng export`
 ## Link previews (Open Graph)
 
 The headmatter's `seoMeta` becomes `og:` and `twitter:` tags. `seoMeta.ogImage` can be a web address, `auto` (a screenshot
-of slide 1 is made during the build, 1470 x 828, and written as `og-image.png`), or left out: an `og-image.png` in the
+of slide 1 is made during the build at 1.5 times the canvas size, 1470 x 828 for the default canvas, and written as `og-image.png`), or left out: an `og-image.png` in the
 deck's folder is copied and used automatically. Crawlers need a full address, so set `seoMeta.ogUrl` to the public address
 of the deck; without it the tag points at `<base>og-image.png`.
 
@@ -243,7 +243,7 @@ else the slide.ng icons. Drawing a picture of your own needs Chromium, like `--d
 without it the build warns and goes on without icons. A small label in the bottom right corner of the deck says "Available offline" once everything is stored,
 and "Offline" while the browser has no network (not in dev, not in the print route). After that the deck opens without a network, at any slide
 address. Open the deck once while online, before the talk. Serve it over HTTPS (or `localhost`): browsers only allow
-service workers there. A new build gets a new cache name, so visitors get the new version on their next visit.
+service workers there. A new build gets a new cache name, so visitors get the new version on their next visit. The name carries the deck's own address, so decks on one origin keep separate caches and one deck's update never clears another's; the worker reads every file from the network, not from the browser's own copy, so a new version never stores an old page.
 
 ## Bundle size
 

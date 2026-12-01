@@ -43,6 +43,33 @@ describe('WakeLock', () => {
     delete (navigator as { wakeLock?: unknown }).wakeLock;
   });
 
+  it('sends one request while the browser is still answering, so switching off lets go of the lock', async () => {
+    const answers: ((s: unknown) => void)[] = [];
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: () => new Promise((r) => answers.push(r)) },
+    });
+    const lock = TestBed.inject(WakeLock);
+    TestBed.tick();
+    lock.enabled.set(false);
+    TestBed.tick();
+    lock.enabled.set(true);
+    TestBed.tick();
+    expect(answers.length).toBe(1);
+    const sentinel = {
+      released: false,
+      addEventListener() {},
+      release: async () => void (sentinel.released = true),
+    };
+    answers[0](sentinel);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(lock.held()).toBe(true);
+    lock.enabled.set(false);
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sentinel.released).toBe(true);
+  });
+
   it('asks for the lock at once in a page of its own', () => {
     expect(start(false).supported).toBe(true);
     expect(requests).toBe(1);

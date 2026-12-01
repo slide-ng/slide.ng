@@ -3,7 +3,7 @@
 // (like Slidev); a viewer on another machine only follows.
 import { DestroyRef, computed, effect, inject, untracked } from '@angular/core';
 import { Nav } from '../lib/nav';
-import { SharedState } from './shared-state';
+import { SharedState, Stamp, isOlder } from './shared-state';
 import { SyncState } from './sync-state';
 import { scopedKey } from '../lib/deck-scope';
 
@@ -45,7 +45,7 @@ export function startNavSync(nav: Nav) {
   let appliedFrom = ''; // the window that made it
   let first = true;
   let lastMove: SharedState['lastUpdate'] = null; // our last move as it was sent
-  let followed = 0; // the time of the newest move we followed
+  let followed: Stamp = { time: 0 }; // the newest move we followed
 
   // `again`: the answer to a window that just opened. It is our last move once more, with that move's time: a fresh time
   // would make it the newest move, and with two presenter windows the audience would jump to the one that answered last.
@@ -134,9 +134,13 @@ export function startNavSync(nav: Nav) {
       // slide.
       if (!s.lastUpdate.time && (nav.no() !== 1 || nav.clicks() !== 0)) return;
       // An older move than the one we follow (another presenter window answering a late window's hello), or than our own
-      // last move.
-      if (s.lastUpdate.time < followed || s.lastUpdate.time < sync.ownMoveTime) return;
-      followed = s.lastUpdate.time;
+      // last move. Moves made at the same moment are ordered by window id, the same in every window (isOlder).
+      if (
+        isOlder(s.lastUpdate, followed) ||
+        isOlder(s.lastUpdate, { time: sync.ownMoveTime, id: sync.id, via: lastMove?.via })
+      )
+        return;
+      followed = s.lastUpdate;
       const page = Math.min(s.page, nav.total);
       if (page === nav.no() && s.clicks === nav.clicks()) return landed();
       applied = `${page}:${s.clicks}`;

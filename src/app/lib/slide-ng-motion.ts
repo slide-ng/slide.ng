@@ -4,7 +4,7 @@
 // The generator turns the `:name="..."` attributes into one `[slide-ng-motion]` object.
 // Not supported: springs, `hovered`/`tapped`/`variants`, keyframe arrays (see docs/STATUS.md).
 import { Directive, ElementRef, OnDestroy, OnInit, effect, inject, input } from '@angular/core';
-import { ClicksContext } from './clicks';
+import { ClicksContext, RawAt } from './clicks';
 import { Nav } from './nav';
 import { RENDER_CONTEXT, SLIDE_NO } from './slide-context';
 import { Phase, Variants, mixVariants, toStyle, toTransition, touchedKeys } from './motion-style';
@@ -34,14 +34,22 @@ export class SlideNgMotion implements OnInit, OnDestroy {
 
   // `click-N` variants add clicks to the slide, like slide-ng-click does.
   ngOnInit() {
+    const owners: [unknown, RawAt][] = [];
     for (const key of Object.keys(this.all)) {
       const m = /^click-(\d+)(?:-(\d+))?$/.exec(key);
       if (!m) continue;
-      const info = this.clicks.calculate(m[2] ? [+m[1], +m[2]] : +m[1]);
       const owner = {};
       this.keys.push(owner);
-      this.clicks.register(owner, info, { el: this.el });
+      owners.push([owner, m[2] ? [+m[1], +m[2]] : +m[1]]);
     }
+    if (!owners.length) return;
+    const place = () => {
+      for (const [owner, at] of owners)
+        this.clicks.register(owner, this.clicks.calculate(at), { el: this.el });
+    };
+    place();
+    this.keys.push(this);
+    this.clicks.track(this, this.el, place);
   }
 
   ngOnDestroy() {

@@ -1,5 +1,5 @@
 // The headmatter `progressBar` (with `minutes`): the bar on the slide, its clicks, the timer minutes and print pages.
-export async function run({ t, base, browser, open, press, windowGroup }) {
+export async function run({ t, base, newPage, open, press, windowGroup }) {
   const group = await windowGroup();
   const viewer = await open('/2', undefined, undefined, group);
   const value = (page, sel = '#slide-content .deck-progress-bar') =>
@@ -81,7 +81,7 @@ export async function run({ t, base, browser, open, press, windowGroup }) {
   await group.close();
 
   // Print pages carry the bar of their own slide and click.
-  const print = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const print = await newPage({ viewport: { width: 1280, height: 720 } });
   await print.goto(`${base}/print?print=clicks`);
   await print.waitForSelector('[data-slide-ng-print="ready"]');
   const pages = await print

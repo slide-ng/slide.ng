@@ -2,45 +2,23 @@
 // the open page updates each time WITHOUT a full reload (a marker set on `window` must survive).
 // Note: we edit body text. Changing a slide's title or frontmatter also changes the generated
 // index.ts, and the dev server does a full reload for that (see docs/STATUS.md).
-import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { launch, reporter } from './browser.mjs';
+import { onInterrupt } from './cleanup.mjs';
+import { restore } from './deck.mjs';
+import { startDev, waitForDev } from './dev-run.mjs';
 
 const FILE = 'slides.md',
   PORT = 4210,
   URL_ = `http://localhost:${PORT}`;
 const original = readFileSync(FILE, 'utf8');
 const t = reporter();
+onInterrupt(() => writeFileSync(FILE, original));
 
-// detached = own process group, so we can stop the dev runner and everything it started.
-const dev = spawn('npm', ['start', '--', '--port', String(PORT)], {
-  stdio: 'ignore',
-  detached: true,
-});
-const stopDev = () => {
-  try {
-    process.kill(-dev.pid, 'SIGTERM');
-  } catch {
-    /* already gone */
-  }
-};
-process.on('exit', stopDev);
-
-async function waitForServer() {
-  for (let i = 0; i < 180; i++) {
-    try {
-      if ((await fetch(URL_)).ok) return;
-    } catch {
-      /* not up yet */
-    }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  throw new Error('dev server did not start');
-}
-
-let browser;
+let browser, dev;
 try {
-  await waitForServer();
+  dev = await startDev({ port: PORT, deck: FILE });
+  await waitForDev(dev);
   browser = await launch();
   const page = await browser.newPage();
   const problems = [];
@@ -92,6 +70,7 @@ try {
 } finally {
   writeFileSync(FILE, original);
   await browser?.close();
-  stopDev();
+  await dev?.stop();
+  restore(); // the watcher of the dev server did not get to regenerate the deck as it was
 }
 process.exit(t.done());

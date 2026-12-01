@@ -73,4 +73,59 @@ describe('Recorder', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  it('starts one recording when record is clicked again while the browser still asks', async () => {
+    const stream = () => ({
+      getTracks: () => [{ stop() {} }],
+      getVideoTracks: () => [{ addEventListener() {} }],
+      getAudioTracks: () => [],
+    });
+    const gates: Array<() => void> = [];
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async () => stream(),
+        getDisplayMedia: async () => {
+          await new Promise<void>((resolve) => gates.push(resolve));
+          return stream();
+        },
+      },
+    });
+    let made = 0;
+    class FakeRecorder {
+      static isTypeSupported = () => false;
+      mimeType = 'video/webm';
+      state = 'inactive';
+      onstop: () => void = () => {};
+      ondataavailable = () => {};
+      constructor() {
+        made++;
+      }
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.onstop();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FakeRecorder);
+    vi.stubGlobal(
+      'MediaStream',
+      class {
+        getVideoTracks = () => [];
+      },
+    );
+    const recorder = TestBed.inject(Recorder);
+    recorder.source.set('screen');
+    const first = recorder.start();
+    const second = recorder.start();
+    await vi.waitFor(() => expect(gates.length).toBeGreaterThan(0));
+    gates.forEach((open) => open());
+    await Promise.all([first, second]);
+    expect(made).toBe(1);
+    expect(recorder.state()).toBe('recording');
+    recorder.stop();
+    vi.unstubAllGlobals();
+  });
 });

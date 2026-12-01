@@ -75,9 +75,10 @@ export class SlideShow {
     // One slide component per slide number, so each slide gets a fresh ClicksContext.
     effect(() => {
       const no = this.nav.no(),
+        missing = this.nav.notFound(), // 1 is also the number of an address that names no slide
         host = this.host();
       this.stage ??= new Stage(host, this.canvas().nativeElement, this.context());
-      untracked(() => (this.nav.notFound() ? this.clear() : this.show(no)));
+      untracked(() => (missing ? this.clear() : this.show(no)));
     });
     // Keep ?clicks= in the URL up to date so a reload or shared link lands on the same click.
     effect(() => {

@@ -44,6 +44,10 @@ function applyRuby(html, rubyMap) {
   return out + wrap(html.slice(last));
 }
 
+// Fenced blocks and code spans: a `[click]` there is text.
+const CODE =
+  /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|(?![\s\S]))|(`+)[\s\S]*?[^`]\2(?!`)/gm;
+
 /**
  * @param {string | null | undefined} note
  * @param {Record<string, string> | null | undefined} [rubyMap]
@@ -52,9 +56,17 @@ function applyRuby(html, rubyMap) {
 export function noteToHtml(note, rubyMap) {
   if (!note || !note.trim()) return null;
   let clicks = 0;
-  const withMarks = note.replace(/\[click(?::(\d+))?\]/gi, (_, n = '1') => {
-    clicks += Number(n);
-    return `<span class="slidev-note-click-mark" data-clicks="${clicks}"></span>`;
-  });
+  const mark = (text) =>
+    text.replace(/\[click(?::(\d+))?\]/gi, (_, n = '1') => {
+      clicks += Number(n);
+      return `<span class="slidev-note-click-mark" data-clicks="${clicks}"></span>`;
+    });
+  let withMarks = '';
+  let last = 0;
+  for (const m of note.matchAll(CODE)) {
+    withMarks += mark(note.slice(last, m.index)) + m[0];
+    last = m.index + m[0].length;
+  }
+  withMarks += mark(note.slice(last));
   return applyRuby(marked.parse(withMarks, { async: false }), rubyMap);
 }

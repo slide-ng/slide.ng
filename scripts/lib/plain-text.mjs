@@ -1,6 +1,7 @@
 // Markdown as plain text: slide titles for the tab title, the live region, the goto list and the PDF outline, and the
 // deck's `info` for the page description and the PDF subject.
-import { extractMath } from './math.mjs';
+import { extractTitleMath } from './math.mjs';
+import { shield, unshield } from './placeholders.mjs';
 
 // Bidi embedding, override and isolate characters: in a title they would reorder the text around it in the table of
 // contents, the tab title or the PDF outline (`annexe\u202Egpj.exe` shows as `annexeexe.jpg`), so titles drop them.
@@ -16,24 +17,26 @@ const texText = (latex) =>
 // and HTML tags go. `$math$` is its TeX source without the dollars (what a screen reader hears on the slide), its simple escapes undone, and its
 // `_` or `*` are not taken for emphasis.
 export function plainTitle(title) {
-  const { markdown, maths } = extractMath(String(title).replace(BIDI_CONTROLS, ''));
+  const { markdown, maths } = extractTitleMath(shield(String(title).replace(BIDI_CONTROLS, '')));
   // A markdown escape (`\*`) is that character as text, so it is set aside before the marks are looked for.
   const escaped = [];
-  return markdown
-    .replace(/\\([!-/:-@[-`{-~])/g, (_, c) => `NGESC${escaped.push(c) - 1}X`)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/(\*\*|\*|~~)(\S(?:.*?\S)?)\1/g, '$2')
-    .replace(/(?<!\w)(__|_)(\S(?:.*?\S)?)\1(?!\w)/g, '$2')
-    .replace(/<(rt|rp)\b[^>]*>[\s\S]*?<\/\1>/gi, '') // a ruby reading is not part of the title text
-    .replace(/<br\b[^>]*>/gi, ' ')
-    .replace(/<img\b[^>]*?\salt\s*=\s*(["'])(.*?)\1[^>]*>/gi, ' $2 ')
-    .replace(/<\/?[A-Za-z][^>]*>/g, '') // H<sub>2</sub>O is H2O
-    .replace(/&(?:ngsp|nbsp);/g, ' ')
-    .replace(/ {2,}/g, ' ')
-    .replace(/NGESC(\d+)X/g, (_, i) => escaped[+i])
-    .replace(/NGMATH(\d+)X/g, (_, i) => texText(maths[+i].latex))
-    .trim();
+  return unshield(
+    markdown
+      .replace(/\\([!-/:-@[-`{-~])/g, (_, c) => `NGESC${escaped.push(c) - 1}X`)
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/`([^`]*)`/g, '$1')
+      .replace(/(\*\*|\*|~~)(\S(?:.*?\S)?)\1/g, '$2')
+      .replace(/(?<!\w)(__|_)(\S(?:.*?\S)?)\1(?!\w)/g, '$2')
+      .replace(/<(rt|rp)\b[^>]*>[\s\S]*?<\/\1>/gi, '') // a ruby reading is not part of the title text
+      .replace(/<br\b[^>]*>/gi, ' ')
+      .replace(/<img\b[^>]*?\salt\s*=\s*(["'])(.*?)\1[^>]*>/gi, ' $2 ')
+      .replace(/<\/?[A-Za-z][^>]*>/g, '') // H<sub>2</sub>O is H2O
+      .replace(/&(?:ngsp|nbsp);/g, ' ')
+      .replace(/ {2,}/g, ' ')
+      .replace(/NGESC(\d+)X/g, (_, i) => escaped[+i])
+      .replace(/NGMATH(\d+)X/g, (_, i) => texText(maths[+i].latex))
+      .trim(),
+  );
 }
 
 // Line marks of a markdown block: a heading's #, a quote's >, a list item's marker. A rule (---) is dropped.

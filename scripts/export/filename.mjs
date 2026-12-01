@@ -57,12 +57,13 @@ export function isInside(dir, file) {
 
 /**
  * What the deck's `download` headmatter points to, or null. `download: true` is the PDF that `build --download` writes
- * (`<name>.pdf`); a string is a web address or a file in the build. Anything else (such as `javascript:`) is ignored.
+ * (`<name>.pdf`); a string is a web address or the name of a file in the build. Anything else (such as `javascript:`) is ignored.
  */
 export function downloadTarget(headmatter, entry) {
   const d = headmatter.download;
   if (d === true || d === 'true' || d === 'auto')
     return `${basename(outputBase({ exportFilename: headmatter.exportFilename, entry, dir: '/' }))}.pdf`;
-  if (typeof d === 'string' && /^(https?:\/\/|\/|[\w.-]+\.pdf$)/.test(d)) return d;
-  return null;
+  if (typeof d !== 'string') return null;
+  if (/^(https?:\/\/|\/)/.test(d)) return d;
+  return /^[\w.-]+\.pdf$/.test(d) && !d.includes('..') ? d : null; // a plain file name, written inside the build
 }

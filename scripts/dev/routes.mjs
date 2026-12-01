@@ -46,11 +46,15 @@ export function createHandler(ctx, { hub } = {}) {
   async function body(req, limit) {
     if (!/^application\/json\b/i.test(req.headers['content-type'] ?? ''))
       throw new HttpError(415, 'JSON expected');
+    let parsed;
     try {
-      return JSON.parse(await readBody(req, limit));
+      parsed = JSON.parse(await readBody(req, limit));
     } catch (e) {
       throw e.status ? e : new HttpError(400, 'bad JSON');
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      throw new HttpError(400, 'JSON object expected');
+    return parsed;
   }
 
   const number = (text) => (/^\d{1,6}$/.test(text) ? Number(text) : NaN);
@@ -69,6 +73,8 @@ export function createHandler(ctx, { hub } = {}) {
 
     if (path === '/login' && method === 'POST') {
       const client = clientAddress(req);
+      // The body first: the lock is looked at and the password compared with no wait between, so guesses sent at once all see it.
+      const { password } = await body(req, 1_000);
       const wait = ctx.loginGuard.wait(client);
       if (wait > 0)
         return json(
@@ -77,7 +83,6 @@ export function createHandler(ctx, { hub } = {}) {
           { error: 'too many wrong passwords, try again later' },
           { 'retry-after': String(Math.ceil(wait / 1000)) },
         );
-      const { password } = await body(req, 1_000);
       if (!ctx.password || !safeEqual(password, ctx.password)) {
         ctx.loginGuard.fail(client);
         await sleep(400);
@@ -90,8 +95,8 @@ export function createHandler(ctx, { hub } = {}) {
 
     let m;
     if ((m = /^\/slides\/(\d+)\/drag$/.exec(path)) && method === 'POST') {
-      const { site, pos } = await body(req, 2_000);
-      await serial(() => writeDrag(ctx, number(m[1]), site, pos, lang));
+      const { site, pos, base } = await body(req, MAX_FILE * 2);
+      await serial(() => writeDrag(ctx, number(m[1]), site, pos, base, lang));
       return json(res, 200, { ok: true });
     }
     if ((m = /^\/slides\/(\d+)\/source$/.exec(path))) {

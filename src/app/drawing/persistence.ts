@@ -22,16 +22,25 @@ export function readStored(): DrawingsState {
   }
 }
 
-/** What to start with: the drawings baked in by the generator, then whatever this browser saved on top. */
-export const initialDrawings = (): DrawingsState => ({
+/**
+ * What to start with: the drawings baked in by the generator, then whatever this browser saved on top. `files`: the baked
+ * drawings are the files in .slide-ng/drawings/, which are newer than anything this browser saved, so nothing goes on top.
+ */
+export const initialDrawings = (files = false): DrawingsState => ({
   ...cleanDrawings(DRAWINGS),
-  ...readStored(),
+  ...(files ? {} : readStored()),
 });
 
-/** Fill the shared drawings once, and write every change to localStorage (a little later, drawing makes many changes). */
-export function startPersistence(persist: boolean) {
+/**
+ * Fill the shared drawings once, and write every change to localStorage (a little later, drawing makes many changes).
+ * `share` is false for a window whose drawings stay on its own screen (`syncAll: false`): they are written nowhere.
+ */
+export function startPersistence(persist: boolean, share = true) {
   const sync = inject(SyncState);
-  sync.drawings.update((d) => ({ ...initialDrawings(), ...d }));
+  const api = inject(DevApi);
+  const files = persist && api.enabled;
+  sync.drawings.update((d) => ({ ...initialDrawings(files), ...d }));
+  if (!share) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   effect(() => {
     const state = sync.drawings();
@@ -46,8 +55,7 @@ export function startPersistence(persist: boolean) {
   });
 
   // With `drawings.persist` and the dev server, every drawing is also written to .slide-ng/drawings/<slide>.svg.
-  const api = inject(DevApi);
-  if (!persist || !api.enabled) return;
+  if (!files) return;
   const saver = createDrawingSaver(api, cleanDrawings(DRAWINGS), () => sync.drawings());
   let diskTimer: ReturnType<typeof setTimeout> | undefined;
   const later = (ms: number, retries: number) => {

@@ -21,6 +21,16 @@ describe('splitSlots', () => {
     expect(splitSlots('```\n::right::\n```')).toHaveLength(1);
     expect(splitSlots('see ::right:: here')).toHaveLength(1);
   });
+  it('ignores a marker inside a ~~~, indented or quoted fence', () => {
+    expect(splitSlots('~~~\n::right::\n~~~')).toHaveLength(1);
+    expect(splitSlots('- a\n\n  ```\n::right::\n  ```')).toHaveLength(1);
+    expect(splitSlots('> ```\n> ::right::\n> ```')).toHaveLength(1);
+  });
+  it('reads the slots after a magic-move block', () => {
+    expect(
+      splitSlots('````md magic-move\n```ts\na\n```\n````\n::right::\nR').map(([n]) => n),
+    ).toEqual(['default', 'right']);
+  });
 });
 
 describe('extractStyles', () => {
@@ -36,6 +46,29 @@ describe('extractStyles', () => {
   it('leaves a style tag inside a code fence alone', () => {
     const md = '```html\n<style>a{}</style>\n```';
     expect(extractStyles(md)).toEqual({ markdown: md, css: '' });
+  });
+  it('leaves a style tag inside a 4-backtick, ~~~, indented or quoted fence alone', () => {
+    for (const md of [
+      '````html\n<style>h1{}</style>\n````',
+      '~~~html\n<style>h1{}</style>\n~~~',
+      '- a\n\n  ```html\n  <style>h1{}</style>\n  ```',
+      '> ```html\n> <style>h1{}</style>\n> ```',
+    ])
+      expect(extractStyles(md)).toEqual({ markdown: md, css: '' });
+  });
+  it('finds a style block after a magic-move block and another fence', () => {
+    const md = '````md magic-move\n```ts\na\n```\n````\n<style>h1{}</style>\n```ts\nb\n```';
+    const { markdown, css } = extractStyles(md);
+    expect(css).toBe('h1{}');
+    expect(markdown).not.toContain('<style>');
+    expect(markdown).toContain('```ts\nb\n```');
+  });
+  it('finds a style block after a stray = " in the text', () => {
+    const { markdown, css } = extractStyles(
+      'The value is x = "unfinished\n\n<style>\nh2::before { content: "x" }\n</style>',
+    );
+    expect(css).toBe('h2::before { content: "x" }');
+    expect(markdown).not.toContain('<style>');
   });
   it('leaves a style tag inside an attribute value alone', () => {
     const md = '<iframe srcdoc="<style>p{color:red}</style><p>red</p>"></iframe>';

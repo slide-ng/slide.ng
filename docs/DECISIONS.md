@@ -44,7 +44,7 @@ Short notes on choices made, and why. Newest at the bottom.
     numbers in the URL count only visible slides.
 12. **Unit tests use the runner `ng new` sets up (Vitest)**, with `include` extended to `scripts/**/*.spec.ts` and
     `allowJs` so TypeScript specs can import the `.mjs` generator code. Vitest isolates each file.
-13. **Browser tests use `playwright-core`** as a dev dependency and a Chromium found through `CHROME_PATH`.
+13. **Browser tests use `playwright-core`** as a dev dependency and a Chromium found through `CHROME_PATH`, or Playwright's own browser when `CHROME_PATH` is not set.
 14. **Deck title** in the browser tab is the slide title plus the deck title (headmatter `title`).
 15. **Zoneless Angular** (the current CLI default): signals drive the click state.
 16. **Eager loading**: every slide is part of the main bundle. Lazy loading per slide is a later optimisation.
@@ -204,11 +204,11 @@ Nothing else: recording uses the browser's MediaRecorder, the wake lock uses the
 1. **Sync is one signal service and a transport interface.** `SyncState` holds `shared` (page, clicks, timer, cursor) and `drawings`. It only knows
    `SyncTransport { send, listen }`; BroadcastChannel and the dev WebSocket are two providers of the multi token `SYNC_TRANSPORTS`. Both can run at once; messages are idempotent, so a double delivery is harmless.
 2. **Presenter drives, viewers follow.** The presenter page sends page and clicks; a viewer applies them. A viewer that moves by itself on a local address (localhost, same browser) moves the presenter back,
-   so two windows of one person never fight; a viewer on another device only follows. A page that opens late asks with `hello` and the presenter answers with its last move, keeping that move's time; a viewer ignores a move older than the one it follows, so with two presenter windows the audience stays with the newest move. A presenter page's first position after it opens is not a move: it goes out with time 0, or after a reload with the time of that tab's last move (`sessionStorage`); a viewer follows a time-0 position only from the start of the deck (slide 1, no click: a window that opens later joins the presenter), and elsewhere keeps its own address. The timer is ordered the same way: a start, pause or reset carries `changedAt`, and an older timer does not replace a newer one (also in the dev server's kept copy). A move carries the sender's clock (`sentAt`) like the timer, and its time is moved onto the receiver's clock before it is compared. Everything received is cleaned (`cleanShared`): counts must be integers from 0 to under 1e6, drawings at most 500 000 characters.
+   so two windows of one person never fight; a viewer on another device only follows. A page that opens late asks with `hello` and the presenter answers with its last move, keeping that move's time; a viewer ignores a move older than the one it follows, so with two presenter windows the audience stays with the newest move; moves of two windows within 100 ms (`CONCURRENT_MS`) are ordered by window id, the same in every window, so concurrent moves do not swap. A presenter page's first position after it opens is not a move: it goes out with time 0, or after a reload with the time of that tab's last move (`sessionStorage`); a viewer follows a time-0 position only from the start of the deck (slide 1, no click: a window that opens later joins the presenter), and elsewhere keeps its own address. The timer is ordered the same way: a start, pause or reset carries `changedAt`, and an older timer does not replace a newer one (also in the dev server's kept copy). A move carries the sender's clock (`sentAt`) like the timer, and its time is moved onto the receiver's clock before it is compared. Everything received is cleaned (`cleanShared`): counts must be integers from 0 to under 1e6, drawings at most 500 000 characters.
 3. **`/presenter/:no`, `/notes` and `/:no` are separate routes** and `route.data.mode` tells `Nav` which navigation it serves. The three presenter layouts are Slidev's CSS ported; the choice, the notes font size and the cursor options are remembered in `localStorage` under Slidev's keys.
-4. **The timer is shared state**, not a local clock: `{ status, startedAt, pausedAt }`, so every window shows the same time. A message carries the sender's clock (`sentAt`) and the times are moved onto the receiver's, so devices with clocks that differ agree; every window answers a `hello` with a running timer, and the dev hub keeps the last one. `duration` (`30min`, `1h30min`, `90s`, a number of minutes) and `timer: countdown | stopwatch` are headmatter.
+4. **The timer is shared state**, not a local clock: `{ status, startedAt, pausedAt }`, so every window shows the same time. A message carries the sender's clock (`sentAt`) and the times are moved onto the receiver's, so devices with clocks that differ agree; every window answers a `hello` with a running timer, and the dev hub keeps the last one. A timer change carries the id of its window (`changedBy`), which orders two changes made within 100 ms like the moves in item 2. `duration` (`30min`, `1h30min`, `90s`, a number of minutes) and `timer: countdown | stopwatch` are headmatter.
 5. **Cursor and laser are drawn on the viewer's page** from the presenter's position in slide coordinates, throttled to one send per animation frame, newest position wins.
-6. **Drawings:** one `drauu` instance per page, markup kept in `SyncState.drawings` per slide. Persisted in `localStorage` (`slide-ng-drawings`); with `drawings.persist` the dev server also writes `.slide-ng/drawings/<n>.svg`, and the generator bakes those files into the build.
+6. **Drawings:** one `drauu` instance per page, markup kept in `SyncState.drawings` per slide. Persisted in `localStorage` (`slide-ng-drawings`); with `drawings.persist` the dev server also writes `.slide-ng/drawings/<n>.svg`, and the generator bakes those files into the build. With `persist` and the dev server the files are the start and the browser copy is not laid over them; a window that does not sync (`syncAll: false`, not the presenter) is not persisted.
    `enabled` may be `dev` or `build`; `presenterOnly` hides drawing from viewers; `syncAll: false` keeps viewer drawings on the viewer's screen. Everything read from another window or a file is sanitised (`cleanSvg`, a tag whitelist) before it is shown. The saved SVG file has a fixed viewBox of 960x540 (not the headmatter canvas size).
 7. **Recording uses MediaRecorder** (webm, vp9 then vp8 then the browser's choice). `screen` records this tab through `getDisplayMedia`, `camera` records the camera; the microphone is added to both. One file per recording, downloaded when you stop. `fix-webm-duration` was **not** added: the file has no duration field, so some players show it only after a seek. (Replaced by owner decision 5: the duration is written, as Slidev does.)
    `record: true | false | dev | build` (default `dev`, like Slidev) decides whether the camera, record buttons and device options exist at all.
@@ -219,7 +219,7 @@ Nothing else: recording uses the browser's MediaRecorder, the wake lock uses the
     Written back as `[x,y,w,NaN]` in the attribute form and `x,y,w,_` in `pos` and frontmatter (`NaN` / `_` = height follows the content), whole numbers only. Resizing ignores the rotation (it works in the unrotated frame). Arrow keys nudge 1 px, with Shift 10 px, and the arrows stop moving slides while an element is selected.
     A static build keeps a move only while the page stays open; it never writes.
 11. **`zoom`** scales the layout from the top left corner (width and height divided by the zoom, then `transform: scale`), frontmatter over headmatter. **The default canvas stays 960x540** (phase 1 choice; Slidev's is 980x552; replaced by owner decision 1); `canvasWidth` and `aspectRatio` change it.
-12. **Layers are files:** `src/app/layers/{global-top,global-bottom,slide-top,slide-bottom,custom-nav-controls}.ts`, each with `export default` of a standalone component. The generator imports those that exist into `generated/layers.ts`. Global layers sit once over or under the slides; slide layers are inside every slide; `custom-nav-controls` is drawn at the end of the navigation bar, as in Slidev, and is the one layer where every root's file is drawn (theme, addons, deck in that order) instead of only the strongest one. They let clicks through (`pointer-events: none`) and are not drawn in overview thumbnails or the next-step preview.
+12. **Layers are files:** `src/app/layers/{global-top,global-bottom,slide-top,slide-bottom,custom-nav-controls}.ts`, each with `export default` of a standalone component. The generator imports those that exist into `generated/layers.ts`. Global layers sit over or under the slides and stay alive from slide to slide unless they read `SLIDE_NO` (then they are built again for each slide); slide layers are inside every slide; `custom-nav-controls` is drawn at the end of the navigation bar, as in Slidev, and is the one layer where every root's file is drawn (theme, addons, deck in that order) instead of only the strongest one. They let clicks through (`pointer-events: none`) and are not drawn in overview thumbnails or the next-step preview.
 13. **`routerMode: hash`** uses Angular's hash location; `history` (default) needs a host that sends every path to `index.html`.
     `memory` (added later, as Slidev's `createMemoryHistory`) is a small `LocationStrategy` (`lib/memory-location.ts`) that never touches the address. Unlike Slidev it reads `/print` and `/presenter/print` from the address at start, so `build --download`, the Open Graph picture and `export --dist` keep working; `export` builds such a deck with history routing, as Slidev's export mode does. In the dev server it also keeps the address in sessionStorage, because every save reloads the page and would otherwise go back to slide 1.
 14. **The dev companion server is a separate process** (`scripts/dev/server.mjs`), started by `npm start`, bound to **127.0.0.1 only**. The Angular dev server proxies `/__slide-ng/*` to it (`proxy.conf.mjs`), WebSockets included, so the page uses one origin. Even with `--remote` it is only reachable through that proxy, with the same checks.
@@ -263,8 +263,8 @@ plain Node.
 9. **The download button is disabled unless the PDF exists.** The page asks for the file with a HEAD request, so `npm start` and builds made without `--download` show a greyed entry with a hint instead of a dead link.
 10. **Build budgets raised** to 1 MB warning and 2 MB error for the first load. A deck with Monaco and KaTeX is about 850 kB, which is over the old 500 kB warning (1 MB error).
 11. **One package, not a monorepo.** This repository is the package: `bin/slide-ng.mjs`, the generator and the app sources, and `template/` for `slide-ng create`. A monorepo with a separate `create-slide-ng` and a theme package
-    would need a registry, workspaces and release tooling that nothing here can test. `create` copies `template/` and fills the name and version; the new deck's `package.json` depends on `slide-ng`. The package is still `private`
-    (nothing is published by this work); an open decision.
+    would need a registry, workspaces and release tooling that nothing here can test. `create` copies `template/` and fills the name and version; the new deck's `package.json` depends on `slide-ng`. The package was `private` at first
+    and is published now (item 8 under "Made while preparing the repository for open source").
 12. **A deck outside the repository builds in a working copy of the app** (`<deck>/.slide-ng/app`, from `cli/app-root.mjs`): a fresh copy of `src/`, the Angular and TypeScript settings and `public/`, with `node_modules` linked from the
     package. The package folder is never written to. A deck inside the repository (`npm start`, the tests) builds in place. A copy is slower to start than in place; the Angular cache in the copy is kept between runs.
 13. **The scaffold is tested without a registry.** `tests/export/scaffold.mjs` runs `create`, links the repository as `node_modules/slide-ng` in the new deck (what `npm install` would do) and builds it from there. A real `npm install slide-ng` from a registry was not tried.
@@ -296,7 +296,6 @@ plain Node.
 
 ### Open decisions (for the person to settle)
 
-- Publish `slide-ng` to a registry (remove `private`, choose a version scheme)? Until then `create` writes `"slide-ng": "^0.0.0"`, which only resolves with a link or a local tarball.
 - Default canvas width: settled, it is Slidev's 980 (owner decision 1).
 - Default dev port: decided by the owner: 4230 (not Angular's 4200, not Slidev's 3030).
 - Should an uninstalled theme be an error instead of a warning?
@@ -419,7 +418,7 @@ Verified by running the built decks in Chromium; the tests are `tests/export/off
 5. **Git hooks are plain shell scripts in `.githooks/`.** `npm install` runs `scripts/prepare.mjs`, which sets `core.hooksPath` and `commit.template` only when they are unset, and does nothing without git or without a `.git` folder (a zip). The `commit-msg` hook only warns, so a hook can never block work. The pull request title check in CI does fail, because the title becomes the squash commit.
 6. **Commit style: `type(scope): summary`, imperative, no trailer lines**, checked by `scripts/commit-message.mjs`. Existing history before this change does not follow it and is not rewritten for that.
 7. **CI is written but has not run on GitHub.** Each command was run locally. The browser job installs Chromium with `npx playwright-core install --with-deps chromium` and passes its path as `CHROME_PATH`, which is what the test scripts read.
-8. **The package stays `private: true`.** `repository`, `bugs` and `homepage` point to `https://github.com/slide-ng/slide.ng`. **The owner must confirm that organization and name** (CONTRIBUTING.md, SECURITY.md, the issue template configuration and CHANGELOG use the same address). `engines.node` is `>=22.22.3`, which the Angular CLI needs, and `.nvmrc` pins 22.23.3 for CI. `files` lists what a later publish would include.
+8. **The package was `private: true` at first; it is published to npm now (see STATUS.md), and `package.json` has no `private` field.** `repository`, `bugs` and `homepage` point to `https://github.com/slide-ng/slide.ng`. **The owner must confirm that organization and name** (CONTRIBUTING.md, SECURITY.md, the issue template configuration and CHANGELOG use the same address). `engines.node` is `>=22.22.3`, which the Angular CLI needs, and `.nvmrc` pins 22.23.3 for CI. `files` lists what a later publish would include.
 9. **`scripts/resign-history.sh` is written but not run on this repository**, because no signing key was available. Only its refusal path was tested, in a temporary repository. See `docs/SIGNING.md`.
 10. **The default branch is `main`.** The workflows and `commit-message.mjs` assume it.
 
@@ -441,7 +440,7 @@ Source: an independent review of the repository (nine findings). Each fix has a 
    **CI has a separate `audit` job** (`npm audit --audit-level=moderate`, `continue-on-error`), so a new advisory is visible without blocking unrelated changes; it needs the network, so it is not part of `npm test`. Nothing was fixed from its output here, because this review had no network: the dependency versions were not checked against advisories.
    **`pdf-lib` (1.17.1) is not maintained any more** (no release for years). It makes the PDF outline and joins the pages in `slide-ng export`. It only reads PDFs that Chromium wrote in the same run, so the exposure is small, but it was replaced on 2026-10-16 by `@cantoo/pdf-lib` (MIT, a maintained fork with the same API; two imports changed, export tests unchanged).
 
-10. **Edits through the server or the MCP tools cannot switch on the opt-ins** (`scripts/dev/escalation.mjs`). Without this a password holder could write `allowOutsideRoot: true` into the headmatter and then `<<< ~/.ssh/id_rsa` into a slide, which undoes decision 3 for `--remote`. The check parses the deck as it would be after the edit (so another spelling of the key does not slip by) and refuses with 422 when `allowOutsideRoot` or `fonts.allowCustomProvider` is newly on; text that does not parse yet (half-typed frontmatter) can still be saved unless it mentions the two names. Tests: `server.spec.ts`.
+10. **Edits through the server or the MCP tools cannot switch on the opt-ins** (`scripts/dev/escalation.mjs`). Without this a password holder could write `allowOutsideRoot: true` into the headmatter and then `<<< ~/.ssh/id_rsa` into a slide, which undoes decision 3 for `--remote`. The check parses the deck as it would be after the edit (so another spelling of the key does not slip by) and refuses with 422 when `allowOutsideRoot` or `fonts.allowCustomProvider` is newly on; text that does not parse yet (half-typed frontmatter) can still be saved unless it mentions the two names, which are searched with YAML escapes and quotes decoded. Tests: `server.spec.ts`.
 
 ## Built-in names get the `slide-ng-` prefix
 
@@ -539,7 +538,7 @@ Source: an independent review of the repository (nine findings). Each fix has a 
    a window reports back; a viewer on another machine may not drive, so it reports on a `position` channel that only the hub reads
    (no window follows it). Every window that follows the move reports once its slide is there, also when it took the step as asked
    (on `position`, as nothing needs to follow it), so goto_slide waits for the first report rather than a fixed time: a fixed half
-   second gave the asked step when the slide loaded slowly. A window that does not follow (its sync is off) is waited for 5 s.
+   second gave the asked step when the slide loaded slowly. A window that does not follow (its sync is off) is waited for 5 s. Only the tools that edit `slides.md` go through the companion's write queue (so they wait for its own writes and the other way round); the reading tools and `goto_slide` do not, so a client that hangs up while a tool waits cannot hold the queue. An edit tool reads the file again right before it writes and refuses when it is not the text the edit was based on.
 4. **The deck browser loads pages through a proxy in the dev server, and plain iframes elsewhere** (issue #72). No web page can show
    a site that refuses framing, read where a cross-origin frame went, or move it through its history. A real webview needs a desktop
    wrapper (Electron, Tauri) or Chrome's `<controlledframe>`, which only runs in Isolated Web Apps on ChromeOS, and capturing a tab
@@ -592,3 +591,47 @@ Source: an independent review of the repository (nine findings). Each fix has a 
 5. **Mermaid 12 lays out flowcharts with ELK by default**, so a plain `graph LR` downloads the ELK chunk (about 350 kB compressed). This
    is Mermaid's own default (`layout: elk` in its config), not a slide.ng setting; `{layout:'dagre'}` on the fence (or in
    `setup/mermaid.ts`) uses the smaller dagre layout.
+
+## Made while checking the state machines
+
+Every part with state (the generator's watch loop, the dev server's locks and queues, the sync between windows, the editors, the
+export and the release scripts) was written down as a small model and checked, the model was compared with the real code, and each
+difference was shown with a failing test before it was fixed. No dependency was added; the models live outside the repository.
+
+1. **One reader of "is this code?"** (`scripts/lib/fences.mjs`: `readBlocks`, `maskCode`). The style, slot, drag-site, feature, click
+   value, footnote and flow-warning scanners each had their own idea of a fence (backtick only, no indent, no quote), so a sample could
+   change a slide in one of them. They all use the one reader now, and `code-regions.spec.ts` compares them on the same documents.
+   HTML comments and the generator's own placeholder words (`NGFENCE0X`) are set aside or shielded in `scripts/lib/placeholders.mjs`, so
+   neither can end a comment early or be replaced by mistake.
+2. **The drag request carries `base`.** `POST /slides/:n/drag` takes the slide's markdown as the page last read it (the same text and
+   name as `PUT .../source` and `.../note`) and answers 409 when the file has other text for that slide. A missing `base` is accepted,
+   so an older page keeps working. The page reads the slide once when something draggable is on it, sends the text with each drag and
+   reads it again after a 200; a 409 shows `drag.conflict`. The server compares exactly (`!==`), as for the editor.
+3. **Writes check the file again right before they write** (`slides-write.mjs`, `mcp/tools.mjs`): the text read for the checks is compared
+   with the file, and a difference gives 409 instead of overwriting the editor's save. Writing to a temporary file and renaming was not
+   done: it would replace a symbolic link, and the compare already turns a lost update into a refusal. A window of microseconds between
+   the compare and the write remains; only an operating system lock would close it.
+4. **The frame check cannot be pointed at this computer.** It follows redirects by hand (at most 5) and judges each address with the
+   web proxy's `targetAllowed()`; the request itself uses an undici agent whose `lookup` is the proxy's guarded one, so a name that
+   changes its answer between the check and the connection is still refused. `undici` was already a dependency of the proxy.
+5. **Only the MCP tools that edit `slides.md` use the write queue**, and the queue is held by the tool, not by the HTTP request, so a
+   client that hangs up cannot stop it. The model's other option (racing the job with the closing of the response) was not taken.
+6. **Locks are made whole and replaced under a guard** (`scripts/cli/dev-lock.mjs`): the lock file is written to a temporary file and
+   linked in, a stale one is replaced under `<lock>.guard` after reading it again, and the lock records the process start time (Linux) so
+   a reused process number is not taken for the owner. `build` and `export` hold a lock of their own for the working copy. The children
+   of `slide-ng dev` watch their parent (`parent-watch.mjs`, loaded with `node --import`) and end when it is killed.
+7. **The generator registers its watches when it reads a file**, not after the run (`watch-set.mjs`, `parseDeck`'s `onRead`), so a
+   failed run still watches what it read, and a file saved during a run asks for one more run. A save between the parser's read and
+   `onRead` (a few milliseconds) can still be missed; closing it with an mtime compare would loop on files with a time in the future.
+8. **Two windows that change shared state within 100 ms are ordered by window id** (`isOlder`, `CONCURRENT_MS` in
+   `sync/shared-state.ts`), the same on both sides, so they agree on one value instead of swapping. The timer carries `changedBy` and
+   the deck browser's address carries `browserAt` and `browserBy`, added by `SyncState.patchShared`. Beyond 100 ms the newest time wins
+   as before. A change of the deck browser's address made after seeing another window's change is stamped more than 100 ms
+   later than it, so it wins on every side (a window that closes the page the other one just opened is not outvoted by its id).
+   Slide moves and the timer have no such rule: one made within 100 ms of seeing another window's can lose to it by id.
+9. **A global layer that does not read `SLIDE_NO` stays alive** from slide to slide. `SLIDE_NO` is a plain number token and
+   cannot follow a slide, so a layer that injects it is still built again for each slide. Making it a signal would change the public
+   API and was not done.
+10. **The service worker's cache name carries the deck's address** (`slide-ng <scope> <version>`) and the worker deletes only caches with
+    its own prefix, so decks on one origin keep their caches. Caches of the old format stay (a one-time storage cost); deleting them by
+    pattern would bring back the cross-deck deletion for decks still on the old worker.

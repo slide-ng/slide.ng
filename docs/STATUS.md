@@ -24,7 +24,7 @@ command line as a package, themes and addons, an example theme, the MCP server a
 11. **docs/PARITY.md**: 173 rows, a test found for each `done` row, and a ranked list of gaps.
 12. **Offline use** (docs/OFFLINE.md): `slide-ng build --offline` makes a folder that opens from disk in Chromium (classic script, hash routing, relative addresses, Monaco workers from blobs, no service worker);
     window sync between `file://` pages; web fonts and remote pictures bundled (`fonts.selfHost`, on for `pwa` and `--offline`); `/public` addresses get the deck's base; the first-visit limit of the PWA is stated; a checklist for presenters.
-13. **Agent skill** (`skills/slide-ng`, docs/AGENT-SKILL.md): `SKILL.md` and 83 short references grouped by prefix, one for each feature marked done in PARITY.md, with the Angular-not-Vue differences and a `not-supported.md`. `slide-ng skills install [--dir] [--force]` copies it into a project. `npm run test:skills` builds every `<!-- verify -->` sample (73) with the real generator and one combined `slide-ng build`; `npm run check:skills` is a drift guard over the hashes in `skills/GENERATION.md` (CI runs both). Writing the samples found two documentation mistakes (a Monaco setup example that no longer type-checks, an example in SYNTAX.md that Prettier had broken) and two wrong claims (PARITY said 22 layouts and `<carbon:...>` tags).
+13. **Agent skill** (`skills/slide-ng`, docs/AGENT-SKILL.md): `SKILL.md` and 85 short references grouped by prefix, one for each feature marked done in PARITY.md, with the Angular-not-Vue differences and a `not-supported.md`. `slide-ng skills install [--dir] [--force]` copies it into a project. `npm run test:skills` builds every `<!-- verify -->` sample (79) with the real generator and one combined `slide-ng build`; `npm run check:skills` is a drift guard over the hashes in `skills/GENERATION.md` (CI runs both). Writing the samples found two documentation mistakes (a Monaco setup example that no longer type-checks, an example in SYNTAX.md that Prettier had broken) and two wrong claims (PARITY said 22 layouts and `<carbon:...>` tags).
 
 ## Test results (last run, Node 22.23.3, Chromium from `/opt/pw-browsers`)
 
@@ -76,6 +76,37 @@ one can be written. The decisions are in DECISIONS.md ("Made while testing for 1
   Drawings are shared by the languages. NOT VERIFIED: an offline folder opened from disk and a PWA; the side editor and notes editor in
   another language are covered by unit tests of the dev server, not by a browser test.
 - Agent skill: the samples prove that decks generate and compile, not that they look right. In the combined build only the `theme`, `addons` and `codeAliases` of the samples' headmatter are applied; other headmatter keys are checked by the generator alone (`--each` builds every sample alone, slow, run by hand). Features that need a network, a browser or a device are described in the skill, not run. The skill is written by hand; the drift guard only notices that a document changed, not whether the skill was updated well.
+
+## State machine audit: not done, not verified
+
+The audit of the state machines (DECISIONS.md, "Made while checking the state machines", CHANGELOG.md, Unreleased) fixed what it
+found, each with a test. What it did not do, and what was not checked:
+
+- **The deck browser proxy has no access control beyond its host name.** A signed token in the rewritten links, with a secret kept in a
+  new setting, would close it; that is a decision for the maintainer. SYNTAX.md says what `DECK_ORIGINS` does and does not do.
+- **A global layer that reads `SLIDE_NO` is still built again for each slide.** Only layers that never ask for it stay alive. Making
+  `SLIDE_NO` a signal changes the public API.
+- **The agent skill's stamp records the hash at the time of the command**, not what was reviewed (`update:skills-hash`). Changing that
+  changes how every contributor uses the command; it is a process question, traced only.
+- **`.github/release.yml` is kept as it is.** Nothing in a workflow uses it and `.github/labeler.yml` never sets the labels it keys on;
+  whether to label pull requests or delete the file is for the maintainer.
+- **The release retry is traced, not run.** `.github/scripts/publish-once.sh` skips `npm publish` on a hand-started run when npm already
+  has the version; the shell is unit-tested with a stub `npm`, the workflow was read and parsed but not run on GitHub (`actionlint` is
+  not installed), and the retry puts the tag on the current commit, which is not the published one when `main` moved.
+  `scripts/resign-history.sh` was tried with a fake `gpg`, not with a real key.
+- **Two windows within 100 ms.** A slide move or a timer press made less than 100 ms after seeing another window's change is ordered by window id, so it can lose to it (the deck browser's address is stamped to avoid this). Nobody does this by hand; a script or `goto_slide` could.
+- **Small windows remain.** The generator can miss a save made in the few milliseconds between the parser reading a file and the watch
+  being registered. The dev server's write check leaves the microseconds between the second read and the write, since there is no
+  operating system lock. The drag `base` check works only with a page that sends `base`; an older page is accepted unchecked.
+- **Not changed on purpose:** a `?lang=` request still goes around the check of the opt-ins in the header (it has no effect today);
+  the exporter looks a host up twice (the filter, then the fetch), so a DNS answer that changes in between can still get through;
+  old-format offline caches stay in the browser.
+- **Not run in a browser:** the service worker with two decks on one origin (a fake cache store covers the protocol), two windows that
+  change the deck browser's address at the same moment, a moved drag position when the dev page replaces a module, and the overview's
+  column count for a deck wider than one row (the formula was compared with Chromium at 16 widths).
+- **Only Chromium, in one container, was used** for the browser suites of this audit; every suite of `test:e2e`, `test:dev` and
+  `test:export` was run on the merged tree (as root, with `SLIDE_NG_NO_SANDBOX=1`) and passed. The release workflow, a real signing
+  key and a second physical device were not.
 
 ## Problems found and fixed along the way
 

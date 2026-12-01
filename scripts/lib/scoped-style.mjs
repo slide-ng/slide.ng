@@ -1,21 +1,30 @@
-// Per-slide <style> blocks. We cut them out of the markdown (outside code fences) and
+// Per-slide <style> blocks. We cut them out of the markdown (outside code) and
 // return the CSS separately; emit.mjs puts it into the slide component, scoped to that slide.
+import { readBlocks } from './fences.mjs';
+
+// Outside the fences (see readBlocks), the text is split with a capture group, which puts inline code, tags (a quoted
+// attribute value, `<iframe srcdoc="<style>...">`, keeps its own styles) and the style blocks at the odd positions. A style
+// block is matched whole, so a quoted selector in it (`[lang='de']`) is not taken for an attribute value.
+const PROSE =
+  /(`[^`\n]+`|<style[^>]*>[\s\S]*?<\/style>|<[a-zA-Z][\w-]*(?:"[^"]*"|'[^']*'|[^<>"'])*>)/;
+
 export function extractStyles(markdown) {
   const css = [];
-  // Splitting with a capture group puts the code (fences, also indented in a list, and inline code), quoted attribute
-  // values (`<iframe srcdoc="<style>...">` keeps its own styles) and the style blocks at the odd positions. A style
-  // block is matched whole, so a quoted selector in it (`[lang='de']`) is not taken for an attribute value.
-  const parts = markdown.split(
-    /(^[ \t]*```.*\n[\s\S]*?^[ \t]*```[ \t]*$|`[^`\n]+`|<style[^>]*>[\s\S]*?<\/style>|=\s*"[^"]*"|=\s*'[^']*')/gm,
-  );
-  const text = parts
-    .map((part, i) => {
-      const style = i % 2 ? /^<style[^>]*>([\s\S]*)<\/style>$/.exec(part) : null;
-      if (!style) return part;
-      css.push(style[1].trim());
-      return '';
+  const text = readBlocks(markdown.split('\n'))
+    .map((block) => {
+      if (block.fence) return block.raw.join('\n');
+      return block.lines
+        .join('\n')
+        .split(PROSE)
+        .map((part, i) => {
+          const style = i % 2 ? /^<style[^>]*>([\s\S]*)<\/style>$/.exec(part) : null;
+          if (!style) return part;
+          css.push(style[1].trim());
+          return '';
+        })
+        .join('');
     })
-    .join('');
+    .join('\n');
   return { markdown: text, css: css.join('\n') };
 }
 

@@ -12,6 +12,8 @@ import { deckInLanguage } from '../lib/languages.mjs';
 import { applyLangFlag, applyThemeFlag, parseFlags } from './flags.mjs';
 import { checkToolDir, removeInside } from '../lib/tool-dir.mjs';
 import { checkDistinctOutputs, checkExportFlags, deckEntries } from './entries.mjs';
+import { lockDirFor } from './app-root.mjs';
+import { takeWorkLock } from './dev-lock.mjs';
 import { buildDeck } from './runtime.mjs';
 import { normalizeBase } from './build.mjs';
 
@@ -65,7 +67,7 @@ export function builtBase(dist) {
 /** The base to serve the deck under: an existing build (`--dist`) keeps the one it was made with, which `--base` must match. */
 export function exportBase(flags) {
   const recorded = flags.dist ? builtBase(resolve(flags.dist)) : null;
-  if (!recorded) return flags.base ?? '/';
+  if (!recorded) return normalizeBase(flags.base ?? '/');
   if (flags.base != null && normalizeBase(flags.base) !== recorded)
     throw new Error(
       `--base ${flags.base} does not match the build at ${flags.dist}, which was made with the base ${recorded}; leave --base out or build again`,
@@ -79,35 +81,37 @@ async function exportOne({ entry, deck, options, outBase, base }, flags, notes) 
   // Where the deck is served from: a running server, an existing build, or a build made now.
   let served,
     close = async () => {},
+    release = () => {},
     workDir;
-  if (flags.url) {
-    const url = new URL(flags.url);
-    served = {
-      origin: url.origin,
-      base: url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`,
-    };
-  } else {
-    let dist = flags.dist && resolve(flags.dist);
-    if (dist) {
-      // A build records how it routes (it may have been made with --router-mode); an older one goes by the headmatter.
-      const page = join(dist, 'index.html');
-      const built = existsSync(page) && builtRouterMode(readFileSync(page, 'utf8'));
-      if (built) routerMode = addressMode({ routerMode: built });
-    } else {
-      workDir = join(dirname(entry), '.slide-ng', 'export-build');
-      console.log(`Building ${entry} for export...`);
-      // Export opens pages by address, so a memory-routed deck is built with history routing for it (as Slidev's export mode).
-      const env =
-        deck.headmatter.routerMode === 'memory' ? { SLIDE_NG_ROUTER_MODE: 'history' } : {};
-      dist = buildDeck({ entry, workDir, base, quiet: true, folder: 'app-export', env });
-    }
-    const server = await serveDirectory(dist, base);
-    // The server goes away after the export, so the PDF must not link to it (export/page.mjs dropServerLinks).
-    served = { origin: server.origin, base, temporary: true };
-    close = server.close;
-  }
-
   try {
+    if (flags.url) {
+      const url = new URL(flags.url);
+      served = {
+        origin: url.origin,
+        base: url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`,
+      };
+    } else {
+      let dist = flags.dist && resolve(flags.dist);
+      if (dist) {
+        // A build records how it routes (it may have been made with --router-mode); an older one goes by the headmatter.
+        const page = join(dist, 'index.html');
+        const built = existsSync(page) && builtRouterMode(readFileSync(page, 'utf8'));
+        if (built) routerMode = addressMode({ routerMode: built });
+      } else {
+        release = takeWorkLock(lockDirFor(entry), 'app-export', 'an export');
+        workDir = join(dirname(entry), '.slide-ng', 'export-build');
+        console.log(`Building ${entry} for export...`);
+        // Export opens pages by address, so a memory-routed deck is built with history routing for it (as Slidev's export mode).
+        const env =
+          deck.headmatter.routerMode === 'memory' ? { SLIDE_NG_ROUTER_MODE: 'history' } : {};
+        dist = buildDeck({ entry, workDir, base, quiet: true, folder: 'app-export', env });
+      }
+      const server = await serveDirectory(dist, base);
+      // The server goes away after the export, so the PDF must not link to it (export/page.mjs dropServerLinks).
+      served = { origin: server.origin, base, temporary: true };
+      close = server.close;
+    }
+
     const run = notes ? exportNotes : (a) => exportSlides({ ...a, deck });
     const written = await run({ options, served, routerMode, outBase });
     console.log(`Exported to ${written}`);
@@ -116,5 +120,6 @@ async function exportOne({ entry, deck, options, outBase, base }, flags, notes) 
     await close();
     // Only the folder this command made itself is removed.
     if (workDir) removeInside(workDir, dirname(entry));
+    release();
   }
 }

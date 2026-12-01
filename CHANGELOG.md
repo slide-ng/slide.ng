@@ -1,8 +1,76 @@
 # Changelog
 
-All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow [Semantic Versioning](https://semver.org/) once it is published.
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Fixed
+
+- An audit of every part of slide.ng that keeps state, written down as models and checked against the code. The method: find every implicit or explicit state machine (a lock, a queue, a watch loop, an editor save, a sync between windows, a release step), model it in TLA+, check the model against the real code, and prove each difference with a failing test before fixing it. Every line of the repository was read for this. The models were checked with [everystate](https://github.com/mattzcarey/everystate) by mattzcarey, following the method of Tobi Lütke. What it fixed:
+  - A client that hung up while an MCP tool of the dev server was waiting (`goto_slide` with a window that does not answer) stopped every later MCP call, side-editor save, drag and drawing until the dev server was restarted. Only the tools that edit `slides.md` now use the write queue, and they always finish.
+  - Two MCP edit tools called at once, or an edit tool running while the editor saved `slides.md`, could lose an edit and still report success. The edit tools now run one after the other and refuse (try again) when the file changed since they read it.
+  - The side editor, a note save and a drag of the dev server no longer overwrite a `slides.md` that the editor saved while the write was being checked; they answer 409.
+  - Dragging an element after a slide was inserted above it could move an element of another slide. The drag request now carries the slide's text as `base` and answers 409 when it is not that slide any more; the page says so and writes nothing.
+  - A place moved in the page no longer wins over a changed value in `slides.md`. Arrow-key nudges of an element are no longer dropped when another element is selected within 400 ms, Escape while a resize or rotate handle is held saves it, and a click on a handle no longer rewrites the position.
+  - Many logins sent at the same time could all be compared before the limit on wrong passwords applied; the limit now holds however the bodies arrive.
+  - A WebSocket request with a request-target that is not a URL, or a client that reset a refused WebSocket connection, stopped the dev server's companion process.
+  - A JSON body that is not an object (`null`, a number, an array) gets 400 from the dev server's routes instead of 500.
+  - Drawings are no longer written through a symbolic link in `.slide-ng/drawings` (the file or the folder).
+  - The dev server refuses a write that switches on `allowOutsideRoot` or `fonts.allowCustomProvider` also when the text does not parse and the key is written with a YAML escape or quotes.
+  - The deck browser's frame check no longer requests addresses on this computer or network (also through a redirect or a name that points there) and answers `null` for them.
+  - The deck browser proxy no longer cuts every answer after 30 seconds: the limit is now for 30 seconds without data, so streams and long downloads run on.
+  - The deck browser proxy rewrites forms and links with unquoted attributes and tags with `>` inside a quoted attribute, and reads the charset of a page from its `<meta>` (windows-1252 when nothing is declared and the bytes are not UTF-8).
+  - A late message from the page the deck browser was leaving no longer changes the tab's address, history or the other windows: Back, Forward and a typed address each open a new frame.
+  - A local address the presenter types in the deck browser's address field opens through the proxy even when a page in the deck browser sent them to the same address first, and an IPv6 address typed with the proxy on shows the "open in window" panel instead of a blank frame.
+  - A city typed in the deck browser's weather settings is no longer replaced by a location answer that comes later, and an older search no longer replaces a newer one or switches the weather back on.
+  - A tile removed from the deck browser's start page comes back when the page is bookmarked or visited again.
+  - The slide overview's arrow keys count the columns the grid really has (they were one short in the last 32 px before each extra column) and follow a window resize while the overview is open.
+  - Two windows that moved the slide, pressed the timer or opened a page in the deck browser at the same moment (within 100 ms) swapped their values; both now agree on one (the higher window id wins).
+  - With `drawings.persist` and the dev server, a drawing kept by the browser from an earlier session was written over a newer or deleted `.slide-ng/drawings/` file, and the print page laid it over the files; both now start from the files.
+  - With `syncAll: false` a viewer's drawing was saved to the browser storage that the presenter page and other viewers read; it is no longer saved. A drawing layer removed while the drawing library was still loading no longer mounts it.
+  - `/notes-edit` wrote its kept text over a note that another editor saved in the 15 s after a save; a note that changed in the file is kept as the file has it, and `/notes-edit` says so when the kept text had typing in it.
+  - Text typed in the presenter's note box while a save was going out was lost when the page reloaded; it is kept and saved again, unless the note changed in the file.
+  - The presenter's mouse stayed on the audience's screen after the presenter page was closed, and leaving the presenter page with the screen mirror running now stops the screen share.
+  - The side editor sends one save at a time, so typing while the server is slow no longer shows a false "changed in the file" conflict, and moving to another slide while a save is on its way no longer gives the next slide the wrong base. It no longer stays on "Loading" with a disabled text box after moving to the next slide and back quickly.
+  - A second click on record while the browser still asks for the screen or microphone started a second recording and a second download; it is now ignored. A camera that failed late switched off the camera chosen after it.
+  - A Mermaid drawing that ended late replaced a newer one, so the diagram could stay in the wrong light/dark theme.
+  - Moving between an address that names no slide and slide 1 (a typo in the address, hash editing, Back and Forward) left a blank canvas, or slide 1 under the 404 page. The slide on screen now always follows the address.
+  - A global layer (`layers/global-top.ts`, `global-bottom.ts`) that does not read `SLIDE_NO` is no longer destroyed and built again at every slide change, so its clock, video, frame or input keeps its state.
+  - With the screen wake lock, switching the setting off and on while the browser was still answering could leave a second lock held.
+  - Clicks were not numbered in document order on a slide that also had a `<slide-ng-clicks>` list, `<slide-ng-click-gap>`, `<slide-ng-switch>` or a `click-N` motion variant; they all take part now.
+  - Going to the slide that is already on screen (Goto, the overview, a link) dropped `?clicks=` from the address while the screen kept the click, so a reload landed on another click. The address keeps the click.
+  - `<slide-ng-switch transition="a | b">` chose the forward or backward name from the way the slide was reached; it now follows the direction of each click.
+  - A link such as `[50%](#50%)` in a slide threw a `URIError` and was swallowed; it now scrolls to the element with that id, if there is one.
+  - Settings kept in the browser's storage (bookmarks, browser preferences, background images, presenter and drawing options) no longer overwrite what another window of the same deck saved; a window takes over the other's change.
+  - A run of the generator that fails no longer leaves the files it read unwatched, and a file saved while the run that read it still goes is picked up; fixing an imported file after an error now clears the banner in `slide-ng dev`.
+  - The deck's own `uno.config.mjs` and `theme.json` are watched, so editing them regenerates in `slide-ng dev`; a folder deleted and made again at once (`rm -rf components && cp -r ...`) is watched again even when the file system gives it the old inode number.
+  - A deck that shrinks in a save that also has an error no longer leaves `index.ts` importing slide files that were already removed.
+  - A `public/` file that a deck overrides from a theme is written once, not twice, on each run; two decks parsed at the same time in the dev server no longer read each other's config; a `theme.json` that holds `null` (or another non-object) is read as empty with a warning instead of stopping with a TypeError.
+  - A slide source path with spaces is named whole in the error overlay and terminal build errors.
+  - `$` in the title, description, author or `htmlAttrs` (`$$`, `$&`) is written as typed and no longer changes the page head.
+  - With `remoteAssets: true`, picture addresses inside code samples are no longer downloaded or rewritten.
+  - `[click]` inside a code span or fenced block of a speaker note stays text and no longer shifts the click numbers.
+  - `image:` and `background:` with a relative address next to the markdown file (`image: ./images/pic.png`) are now served from `_local/`.
+  - Code is found the same way everywhere: `~~~` fences, fences in a list item or a quote or alert, and four-backtick fences are skipped by the style, slot, drag-site, feature, click-value and inline-`@if` readers, so a `<style>`, `::right::` or `<slide-ng-drag>` in a code sample no longer changes the slide, and a magic-move block no longer hides the `<style>` after it. A `~~~` code sample, or a fence inside a quote or alert, is highlighted as code and no longer read as Angular syntax.
+  - Commenting out Angular syntax with `<!-- -->` (`<app-x [a]="b" />`, `@if` blocks, `@let`) no longer leaves an unterminated comment that fails `ng build`.
+  - A stray `= "` in a slide's text no longer hides the slide's `<style>`, a line that starts with an inline ``` code span is no longer taken for a code fence, and `$` in inline code in a slide title is no longer read as math.
+  - Footnotes can be defined in another `::slot::` than where they are used. An unclosed `::code-group` warns and keeps the text after it. Twoslash and Magic Move are detected in fences inside list items and quotes. The words the generator uses internally (`NGFENCE0X`, `NGCODE0X`, ...) can be written in a slide.
+  - `slide-ng dev --remote=false` (also `0`, `no`, `off`) no longer turns remote mode on with the password "false"; the word switches the flag off, as it does for the other flags.
+  - Two `slide-ng build` runs, or two `slide-ng export` runs, of one deck no longer wipe each other's working copy: the second stops and names the first. Decks inside the package folder share one app and now share one dev server lock too.
+  - A second `slide-ng dev` that starts while a stale `dev.lock` is being replaced can no longer take the lock as well, and a lock whose process number belongs to another program since a crash or a reboot is taken over (on Linux); the refusal names the file to delete.
+  - The generator, the companion server and `ng serve` end by themselves when `slide-ng dev` is killed with `kill -9`, so the port is free for the next start.
+  - A dangling `.slide-ng/app/node_modules` link no longer makes every dev, build and export fail with EEXIST, and an Angular "not a known element" line no longer ends `slide-ng dev` when the generator rewrites the deck's component files at that moment.
+  - A `slide-ng build` that stops while it copies into `--out` leaves a folder that the next build may empty, not one it refuses. `slide-ng skills install --force` copies the new skill beside the old one and swaps them, so an interrupted copy no longer leaves a folder that neither `install` nor `--force` will touch.
+  - `slide-ng export --base talk` and `--base /talk` work like `build --base`. Ctrl-C or Ctrl-D at the `--remote` password prompt quits with code 130 and no "unsettled top-level await" warning.
+  - The export's request filter now sees every redirect hop and every WebSocket: a public address that redirects to loopback or the metadata address, or a page that opens `ws://127.0.0.1:...`, is blocked.
+  - `slide-ng export --per-slide` of a deck with `routerMode: hash` exports every slide, not slide 1 each time.
+  - `export: { timeout }` of the headmatter is used by `slide-ng build --download` and by the Open Graph picture (a flag that was not given no longer replaces it with 30000), and `download: ...pdf` and other file names with `..` in the headmatter are ignored, so the PDF cannot be written outside the build folder.
+  - A deck's service worker no longer deletes the offline cache of another deck on the same origin: the cache name carries the deck's address. It also reads every file from the network when it installs, so a new version no longer stores an old `index.html` from the browser's cache.
+  - `.gitignore` of a new deck no longer ignores `.slide-ng/drawings/`, so the drawings of `drawings.persist` can be committed, and the repository's `.gitignore` ignores the new `.lock` files.
+  - `npm run check:skills` also compares the recorded hash of each skill file and watches `docs/CLI.md`, `docs/RENAMES.md`, `package.json` and the CLI option sources; `npm run update:skills-hash` writes a Prettier-clean table and fails when a skill file is not listed.
+  - The pre-commit hook no longer runs on a `git commit <path>`, where the formatting it did was lost and the next plain commit put the unformatted text back; it prints a note to run `npm run format`.
+  - A release started by hand again after the package went out but the tag step failed now skips `npm publish` when npm already has the version and makes the tag. `scripts/commit-message.mjs --warn` exits with 0 also when the range or the file cannot be read. `scripts/resign-history.sh` moves the lightweight tags to the signed commits, lists the tags it cannot move, and says to run `git rebase --abort` when signing stopped the rebase.
+  - Documentation: `export a.md b.md` in the skill, the `$VISUAL` editor order, the Open Graph picture size, the Monaco diff example, the supported version in SECURITY.md, the CONTRIBUTING.md command table, the "private package" statements, and the limits of `DECK_ORIGINS` (a convenience, not access control).
 
 ## [3.7.1] - 2026-11-27
 

@@ -79,6 +79,16 @@ function targetOf(self) {
   return web(self.searchParams.get('url') ?? '');
 }
 
+// An attribute with a double-quoted, single-quoted or unquoted value: `name=/x` is as good as `name="/x"`.
+const attr = (name) =>
+  new RegExp(`(\\s${name}\\s*=\\s*)(?:"([^"]*)"|'([^']*)'|([^\\s"'<>\`]+))`, 'i');
+const valueOf = (m) => m && (m[2] ?? m[3] ?? m[4]);
+const setAttr = (tag, name, change) =>
+  tag.replace(attr(name), (_, before, double, single, bare) => {
+    const q = single === undefined ? '"' : "'";
+    return before + q + change(double ?? single ?? bare) + q;
+  });
+
 const NO_SCRIPTS = new Set(['search.brave.com']);
 
 export function rewriteHtml(html, target, through) {
@@ -106,17 +116,15 @@ export function rewriteHtml(html, target, through) {
       .replace(/\s(integrity|nonce|referrerpolicy)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
       .replace(/(\srel\s*=\s*["'][^"']*?)\bnoreferrer\b/gi, '$1')
       .replace(/(\starget\s*=\s*)(["']?)_(blank|top|parent)\2/gi, '$1$2_self$2');
-    if (/^<(a|area)\b/i.test(out))
-      out = out.replace(/(\shref\s*=\s*)(["'])(.*?)\2/i, (_, a, q, v) => `${a}${q}${link(v)}${q}`);
-    if (/^<iframe\b/i.test(out))
-      out = out.replace(/(\ssrc\s*=\s*)(["'])(.*?)\2/i, (_, a, q, v) => `${a}${q}${link(v)}${q}`);
+    if (/^<(a|area)\b/i.test(out)) out = setAttr(out, 'href', link);
+    if (/^<iframe\b/i.test(out)) out = setAttr(out, 'src', link);
     if (/^<form\b/i.test(out)) {
-      const action = /\saction\s*=\s*(["'])(.*?)\1/i.exec(out)?.[2] ?? '';
+      const action = valueOf(attr('action').exec(out)) ?? '';
       const goes = web(action.replace(/&amp;/g, '&') || target.href, baseUrl) ?? target;
       const get = !/\smethod\s*=\s*["']?post/i.test(out);
       const to = get ? through(null) : through(goes);
       out = /\saction\s*=/i.test(out)
-        ? out.replace(/(\saction\s*=\s*)(["'])(.*?)\2/i, `$1$2${escape(to)}$2`)
+        ? setAttr(out, 'action', () => escape(to))
         : out.replace(/^<form\b/i, `<form action="${escape(to)}"`);
       if (get)
         out += `<input type="hidden" name="${FORM_FIELD}" value="${escape(goes.origin + goes.pathname)}">`;
@@ -124,7 +132,7 @@ export function rewriteHtml(html, target, through) {
     return out;
   };
   let out = html.replace(
-    /(<(script|style|textarea|title)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)|<!--[\s\S]*?-->|<[a-z][^>"']*(?:(?:"[^">]*"|'[^'>]*')[^>"']*)*>/gi,
+    /(<(script|style|textarea|title)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)|<!--[\s\S]*?-->|<[a-z][^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/gi,
     (whole, open, name, body, close) =>
       open
         ? quiet && name.toLowerCase() === 'script'
@@ -202,14 +210,21 @@ export async function proxy(request, { decks = [], fetch: get = fetch } = {}) {
   const type = out.get('content-type') ?? '';
   if (!/text\/html|application\/xhtml/i.test(type) || request.method === 'HEAD')
     return new Response(upstream.body, { status: upstream.status, headers: out });
-  const charset = /charset=([\w-]+)/i.exec(type)?.[1] ?? 'utf-8';
-  let decoder;
-  try {
-    decoder = new TextDecoder(charset);
-  } catch {
-    decoder = new TextDecoder();
-  }
-  const html = decoder.decode(await upstream.arrayBuffer());
+  const bytes = new Uint8Array(await upstream.arrayBuffer());
+  const decode = (label, fatal = false) => {
+    try {
+      return new TextDecoder(label, { fatal }).decode(bytes);
+    } catch {
+      return null;
+    }
+  };
+  // The header's charset, else a <meta> in the first kilobyte, else UTF-8, else windows-1252 (what browsers fall back to).
+  const declared =
+    /charset=([\w-]+)/i.exec(type)?.[1] ??
+    /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(
+      new TextDecoder('latin1').decode(bytes.subarray(0, 1024)),
+    )?.[1];
+  const html = (declared && decode(declared)) ?? decode('utf-8', true) ?? decode('windows-1252');
   out.set('content-type', 'text/html; charset=utf-8');
   return new Response(rewriteHtml(html, target, through), {
     status: upstream.status,

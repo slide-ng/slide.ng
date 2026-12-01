@@ -23,7 +23,8 @@ What the server can do for the page that passes these checks: move `v-drag` elem
 
 The deck browser asks the companion server whether a site may be shown in a frame (`/__slide-ng/frame-check?url=`). The server
 then requests that address itself (http and https only, five seconds at most, the body is not read) and answers only true, false or
-null; the answer is kept for ten minutes. It is behind the same checks as every other request, so only the page (and, with
+null. It refuses addresses on this computer or network, also through a redirect or a name that points there, and answers null for
+them; the answer is kept for ten minutes. It is behind the same checks as every other request, so only the page (and, with
 `--remote`, a logged-in viewer) can ask, and it can learn nothing but whether an address allows framing.
 
 The deck browser's proxy runs in the companion server, on 127.0.0.1 and a port of its own, and only without `--remote`. It answers
@@ -66,7 +67,7 @@ leaves the page.
 
 The dev server's MCP endpoint (`/__mcp`) has the same rules: Host and Origin checks, and with `--remote` the password as `Authorization: Bearer <password>` (spaces inside the password included; spaces at its start or end are ignored, since HTTP drops them from a header; a password that is not ASCII counts as UTF-8 or as Latin-1), with the same limit on wrong passwords (the login cookie is not accepted there: it is only sent to `/__slide-ng`). Whoever has the password can use its tools, which edit slides like the side editor and move every open window. It has no session token: a program cannot read one, and a page from another site still fails the Origin check. `mcp: false` turns it off.
 
-The server refuses an edit that would switch on `allowOutsideRoot` or `fonts.allowCustomProvider` (so a password holder cannot make the deck read your files or fetch from a provider of their choice); those can only be turned on by editing the file yourself. The MCP tools follow the same rule. If the deck already has `allowOutsideRoot: true`, a password holder can use it: add `<<< ~/.ssh/id_rsa` and read the page.
+The server refuses an edit that would switch on `allowOutsideRoot` or `fonts.allowCustomProvider` (so a password holder cannot make the deck read your files or fetch from a provider of their choice), also when the text does not parse and the key is written with a YAML escape or quotes; those can only be turned on by editing the file yourself. The MCP tools follow the same rule. If the deck already has `allowOutsideRoot: true`, a password holder can use it: add `<<< ~/.ssh/id_rsa` and read the page.
 
 ## Reading files: `<<<` and `src:`
 
@@ -78,7 +79,7 @@ Snippets (`<<< ./file`) and imported slides (`src:`) must be inside the deck's f
 
 ## Export (`export`, `build --download`, the open graph picture)
 
-The exporter loads the deck in Chromium. Chromium keeps its sandbox; as root or in a container it cannot start that way, so you have to pass `--no-sandbox` (or `SLIDE_NG_NO_SANDBOX=1`), which you should do only for decks you trust. While exporting, the page cannot reach loopback, private or link-local addresses other than the exporter's own server (`--allow-local` removes that). A deck can embed anything a web page can, and the result ends up in the PDF or the pictures, so treat exporting an untrusted deck as running it. The headmatter cannot set `executablePath`, `output`, `--no-sandbox` or `--allow-local`.
+The exporter loads the deck in Chromium. Chromium keeps its sandbox; as root or in a container it cannot start that way, so you have to pass `--no-sandbox` (or `SLIDE_NG_NO_SANDBOX=1`), which you should do only for decks you trust. While exporting, the page cannot reach loopback, private or link-local addresses other than the exporter's own server, whether it asks directly, through a redirect or through a WebSocket (`--allow-local` removes that). A deck can embed anything a web page can, and the result ends up in the PDF or the pictures, so treat exporting an untrusted deck as running it. The headmatter cannot set `executablePath`, `output`, `--no-sandbox` or `--allow-local`.
 
 ## Files the tools write
 

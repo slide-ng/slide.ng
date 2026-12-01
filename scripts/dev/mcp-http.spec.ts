@@ -256,6 +256,46 @@ describe('MCP over HTTP on the dev server', () => {
     await client.close();
   });
 
+  it('keeps answering writes and tools after a client hangs up while a tool waits', async () => {
+    const { root, port } = await start();
+    await windowOn(port); // a window that never reports: goto_slide waits for it
+    const asking = new AbortController();
+    const hungUp = fetch(`http://127.0.0.1:${port}/__mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'goto_slide', arguments: { no: 2 } },
+      }),
+      signal: asking.signal,
+    }).catch(() => null);
+    await tick(300);
+    asking.abort();
+    await hungUp;
+    const within = <T>(work: Promise<T>) =>
+      Promise.race([
+        work,
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('no answer')), 2000)),
+      ]);
+    const client = await within(connect(port));
+    expect((await within(call(client, 'list_slides'))).json).toHaveLength(3);
+    const note = await within(
+      fetch(`http://127.0.0.1:${port}/__slide-ng/slides/2/note`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'x-slide-ng-token': 'tok' },
+        body: JSON.stringify({ note: 'after the hang-up' }),
+      }),
+    );
+    expect(note.status).toBe(200);
+    expect(readFileSync(join(root, 'slides.md'), 'utf8')).toContain('after the hang-up');
+    await client.close();
+  });
+
   it('refuses a foreign Origin and a foreign Host', async () => {
     const { port } = await start();
     expect((await post(port, { origin: 'http://evil.example' })).status).toBe(403);

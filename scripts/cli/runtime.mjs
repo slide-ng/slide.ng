@@ -1,6 +1,6 @@
 // Where the Angular app and the generator live, and how to run them for one deck.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ngBinary, prepareApp } from './app-root.mjs';
 import { packageRoot } from './package-root.mjs';
@@ -8,6 +8,7 @@ import { nearest } from '../lib/did-you-mean.mjs';
 import { BUILTIN_ELEMENTS } from '../lib/registry.mjs';
 import { ROOT_FOLDERS } from '../lib/roots.mjs';
 import { declarations } from '../lib/scan-roots.mjs';
+import { generatedFrom } from '../lib/source-header.mjs';
 import { claimDirectory, markDirectory } from './safe-dir.mjs';
 
 export { packageRoot };
@@ -16,13 +17,27 @@ export { packageRoot };
 // bring (their copies under generated/roots/<id>/).
 function knownTags(generated) {
   const tags = [...BUILTIN_ELEMENTS];
+  // The generator rewrites these folders while the dev server runs: a folder or file that is gone now counts as empty.
+  const list = (dir) => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  const read = (file) => {
+    try {
+      return readFileSync(file, 'utf8');
+    } catch {
+      return '';
+    }
+  };
   const roots = join(generated, 'roots');
-  for (const id of existsSync(roots) ? readdirSync(roots) : [])
+  for (const id of list(roots))
     for (const folder of ['components', 'layouts', 'layers']) {
       const dir = join(roots, id, folder);
-      if (!existsSync(dir)) continue;
-      for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts')))
-        for (const { selector } of declarations(readFileSync(join(dir, file), 'utf8')))
+      for (const file of list(dir).filter((f) => f.endsWith('.ts')))
+        for (const { selector } of declarations(read(join(dir, file))))
           tags.push(
             ...selector
               .split(',')
@@ -113,7 +128,7 @@ export function withSlideSources(text, appRoot) {
       (match, name, no, line, column) => {
         try {
           const lines = readFileSync(join(generated, `${name}.ts`), 'utf8').split('\n');
-          const from = /GENERATED from (\S+)/.exec(lines[0])?.[1];
+          const from = generatedFrom(lines[0]);
           if (!from) return match;
           const own = line && markdownLine(lines, +line, +column);
           return `${match} (slide ${+no}, ${own ? from.replace(/:\d+$/, `:${own}`) : from})`;

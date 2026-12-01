@@ -14,10 +14,10 @@ import {
   effect,
   inject,
   input,
+  signal,
   untracked,
 } from '@angular/core';
-import { ClicksContext, RawSingleAt } from './clicks';
-import { Nav } from './nav';
+import { ClickInfo, ClicksContext, RawSingleAt } from './clicks';
 import { RENDER_CONTEXT } from './slide-context';
 import { Running, classTransitionSide } from './class-transition';
 import {
@@ -70,7 +70,8 @@ export class SlideNgSwitch implements OnInit, OnDestroy {
   private ctx = inject(ClicksContext);
   private el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private injector = inject(Injector);
-  private nav = inject(Nav);
+  // The last click went back: a pair such as `slide-left | slide-right` plays its backward name.
+  private backward = false;
   // Only the real slide animates; thumbnails and print show the state at once.
   private animates = ['slide', 'presenter'].includes(inject(RENDER_CONTEXT));
   private leaving = new Map<Element, Animation | Omit<Running, 'left'>>();
@@ -83,32 +84,47 @@ export class SlideNgSwitch implements OnInit, OnDestroy {
       .map((el) => ({ el, at: el.getAttribute('at')! }));
     const slots = parseSlots(items);
     const size = Math.max(...slots.map((s) => s.end)) - 1;
-    const info = this.ctx.calculateSince(this.at(), size);
-    // The switch changes where a child starts or ends, counted from the switch's own first click.
-    const steps = info ? slots.flatMap((s) => [s.start, s.end].map((c) => info.start + c - 1)) : [];
-    if (info) this.ctx.register(this, info, { el: this.el, steps });
+    const info = signal<ClickInfo | null>(null);
+    const place = () => {
+      const placed = this.ctx.calculateSince(this.at(), size);
+      info.set(placed);
+      // The switch changes where a child starts or ends, counted from the switch's own first click.
+      const steps = placed
+        ? slots.flatMap((s) => [s.start, s.end].map((c) => placed.start + c - 1))
+        : [];
+      if (placed) this.ctx.register(this, placed, { el: this.el, steps });
+    };
+    place();
+    this.ctx.track(this, this.el, place);
 
     for (const { el, start, end } of slots) {
       el.classList.add('slidev-vclick-target');
       el.setAttribute('data-slidev-clicks-start', String(start));
       el.setAttribute('data-slidev-clicks-end', String(end));
       if (this.unmount()) {
-        const place = document.createComment('slide-ng-switch');
-        el.before(place);
-        this.places.set(el, place);
+        const marker = document.createComment('slide-ng-switch');
+        el.before(marker);
+        this.places.set(el, marker);
       }
       let shown: boolean | undefined;
+      let before: number | undefined;
       effect(
         () => {
           // 1 = the click where the switch starts; before that nothing is shown.
-          const offset = info ? this.ctx.current() - info.start + 1 : 0;
+          const first = info();
+          const offset = first ? this.ctx.current() - first.start + 1 : 0;
           const visible = start <= offset && offset < end;
           el.classList.toggle('slidev-vclick-current', offset === start);
           el.classList.toggle('slidev-vclick-prior', offset >= end);
+          const backward = before !== undefined && offset < before;
+          before = offset;
           if (visible === shown) return;
           const animate = shown !== undefined && this.animates;
           shown = visible;
-          untracked(() => (visible ? this.show(el, animate) : this.hide(el, animate)));
+          untracked(() => {
+            this.backward = backward;
+            return visible ? this.show(el, animate) : this.hide(el, animate);
+          });
         },
         { injector: this.injector },
       );
@@ -127,7 +143,7 @@ export class SlideNgSwitch implements OnInit, OnDestroy {
   }
 
   private resolved() {
-    return resolveTransition(this.transition() || null, this.nav.direction() < 0);
+    return resolveTransition(this.transition() || null, this.backward);
   }
 
   // A custom name: the deck's CSS classes, one side at a time.

@@ -1,5 +1,8 @@
 // Whether a site lets another page show it in an <iframe>: its X-Frame-Options and CSP frame-ancestors headers, read by the
 // companion server because a page cannot see why a cross-origin frame stayed blank. Only the answer leaves the server.
+// An address on this computer or network is never requested (null), also not through a redirect or a name that points there.
+import { Agent, fetch as undiciFetch } from 'undici';
+import { guardedLookup, targetAllowed } from './web-proxy.mjs';
 
 export function framingAllowed(headers, embedder) {
   const csp = (headers.get('content-security-policy') ?? '')
@@ -32,8 +35,39 @@ function ancestorAllowed(sources, embedder) {
 
 const cache = new Map();
 const CACHE_MS = 10 * 60_000;
+const MAX_HOPS = 5;
 
-export async function checkFraming(address, embedder, { fetch: get = fetch, now = Date.now } = {}) {
+// Connects only to public addresses, so a name that turns local between the check and the connection is refused too.
+let publicOnly;
+const publicAgent = () =>
+  (publicOnly ??= new Agent({
+    connect: { lookup: guardedLookup('http://x/', () => [], new Set()) },
+  }));
+
+async function framingOf(href, embedder, get, resolve) {
+  for (let hop = 0; hop <= MAX_HOPS; hop++) {
+    const url = new URL(href);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (!(await targetAllowed(url.href, [], new Set(), resolve))) return null;
+    const res = await get(url.href, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5_000),
+      headers: { accept: 'text/html' },
+      dispatcher: publicAgent(),
+    });
+    await res.body?.cancel();
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (!location) return framingAllowed(res.headers, embedder);
+    href = new URL(location, url).href;
+  }
+  return null;
+}
+
+export async function checkFraming(
+  address,
+  embedder,
+  { fetch: get = undiciFetch, now = Date.now, resolve } = {},
+) {
   let url;
   try {
     url = new URL(address);
@@ -46,13 +80,7 @@ export async function checkFraming(address, embedder, { fetch: get = fetch, now 
   if (hit && now() - hit.at < CACHE_MS) return hit.framable;
   let framable;
   try {
-    const res = await get(url.href, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(5_000),
-      headers: { accept: 'text/html' },
-    });
-    await res.body?.cancel();
-    framable = framingAllowed(res.headers, embedder);
+    framable = await framingOf(url.href, embedder, get, resolve);
   } catch {
     framable = null;
   }

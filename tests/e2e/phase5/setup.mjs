@@ -1,5 +1,5 @@
 // One check per setup hook: the output of the deck is different because of the files in phase5/setup/.
-export async function run({ t, open, press, base, browser, problems }) {
+export async function run({ t, open, press, base, newPage }) {
   let page = await open('/1');
   const root = (name) => page.evaluate((n) => document.documentElement.dataset[n], name);
   t.ok('main: the providers of setup/main.ts are in the app', (await root('main')) === 'yes');
@@ -174,8 +174,7 @@ export async function run({ t, open, press, base, browser, problems }) {
   await page.close();
 
   // setup/routes.ts appends a page; it is reached before `:no` and the catch-all, which still send other addresses to slides.
-  page = await browser.newPage();
-  page.on('pageerror', (e) => problems.push(String(e)));
+  page = await newPage();
   await page.goto(`${base}/hello`);
   await page.locator('#hello-page').waitFor({ timeout: 10000 });
   t.ok('routes: the page of setup/routes.ts is shown', new URL(page.url()).pathname === '/hello');

@@ -2,14 +2,7 @@
 //   - the generator, which tags each one with `drag-site="3"`, so the browser can say which one moved;
 //   - the dev server, which finds number 3 in slides.md and writes the new position into it.
 // Both call `findDragSites` on the same text, so the numbers always match.
-
-// Code is not markup: blank out fences and inline code (keeping every offset the same).
-export function maskCode(md) {
-  const blank = (s) => s.replace(/[^\n]/g, ' ');
-  return md
-    .replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, blank)
-    .replace(/(`+)(?!`)[^\n]+?\1/g, blank);
-}
+import { maskCode } from './fences.mjs';
 
 // <tag attributes> where the attributes may hold quoted `>` characters.
 const TAG = /<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^<>"'])*)>/g;

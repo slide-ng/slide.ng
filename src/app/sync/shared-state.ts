@@ -10,6 +10,8 @@ export interface TimerState {
    *  wins (mergeShared), as the newest move does: a tab that comes back with an older timer does not undo a later reset.
    *  Missing on a timer that was never changed. */
   changedAt?: number;
+  /** The window that made that change (SyncState.id): it orders two changes made within the time a message needs. */
+  changedBy?: string;
 }
 
 export interface Cursor {
@@ -31,6 +33,9 @@ export interface SharedState {
    *  it opened, which is not a move (see nav-sync). */
   lastUpdate: { id: string; type: 'presenter' | 'viewer'; time: number; via?: string } | null;
   browser?: string | null;
+  /** When and by whom `browser` was set (SyncState.patchShared adds both): the newest change wins, as for a move. */
+  browserAt?: number;
+  browserBy?: string;
 }
 
 export const initialShared = (): SharedState => ({
@@ -75,6 +80,7 @@ export function cleanShared(data: unknown, now = Date.now()): Partial<SharedStat
     };
     if (num(t['changedAt']) && t['changedAt'] > 0)
       out.timer.changedAt = onOurClock(t['changedAt'], t['sentAt']);
+    if (typeof t['changedBy'] === 'string') out.timer.changedBy = t['changedBy'].slice(0, 64);
   }
   const c = data['cursor'];
   if (c === null) out.cursor = null;
@@ -89,6 +95,11 @@ export function cleanShared(data: unknown, now = Date.now()): Partial<SharedStat
   const b = data['browser'];
   if (b === null) out.browser = null;
   else if (typeof b === 'string' && b.length <= 2048 && /^https?:\/\//i.test(b)) out.browser = b;
+  if (out.browser !== undefined) {
+    const at = data['browserAt'];
+    if (num(at) && at > 0) out.browserAt = onOurClock(at, data['sentAt']);
+    if (typeof data['browserBy'] === 'string') out.browserBy = data['browserBy'].slice(0, 64);
+  }
   const u = data['lastUpdate'];
   if (
     obj(u) &&
@@ -106,6 +117,30 @@ export function cleanShared(data: unknown, now = Date.now()): Partial<SharedStat
   return out;
 }
 
+/** When and by whom a move or a timer change was made; `via` is the window whose move a presenter passed on. */
+export interface Stamp {
+  time: number;
+  id?: string;
+  via?: string;
+}
+
+/** Stamps of two windows closer than this were made at the same moment: a message needs a few ms, and it is added to the
+ *  sender's time (cleanShared), so each side would see the other's change as the newer one and they would swap. */
+export const CONCURRENT_MS = 100;
+
+/**
+ * Is stamp `a` older than `b`? Stamps of different windows within CONCURRENT_MS of each other are ordered by id, which both
+ * windows compute the same way, so they agree on the winner. Not so for a time of 0 (older than any, see nav-sync) and for a
+ * move that a presenter passed on and the viewer move it passes on: those go by time.
+ */
+export function isOlder(a: Stamp, b: Stamp): boolean {
+  const passedOn = (a.via && a.via === b.id) || (b.via && b.via === a.id);
+  if (passedOn || !a.time || !b.time || !a.id || !b.id || a.id === b.id) return a.time < b.time;
+  return Math.abs(a.time - b.time) > CONCURRENT_MS ? a.time < b.time : a.id < b.id;
+}
+
+const timerStamp = (t: TimerState): Stamp => ({ time: t.changedAt ?? 0, id: t.changedBy });
+
 /**
  * `patch` (from outside, cleaned) applied to `state`. A move older than the one the state holds keeps only its other parts
  * (timer, cursor): its position and `lastUpdate` are dropped. A timer changed before the one the state holds is dropped
@@ -114,11 +149,21 @@ export function cleanShared(data: unknown, now = Date.now()): Partial<SharedStat
  * windows answer a new window's hello, and the older answer may come last.
  */
 export function mergeShared(state: SharedState, patch: Partial<SharedState>): SharedState {
-  if (patch.timer && (patch.timer.changedAt ?? 0) < (state.timer.changedAt ?? 0)) {
+  if (
+    patch.browserAt &&
+    isOlder(
+      { time: patch.browserAt, id: patch.browserBy },
+      { time: state.browserAt ?? 0, id: state.browserBy },
+    )
+  ) {
+    const { browser: _b, browserAt: _a, browserBy: _y, ...rest } = patch;
+    patch = rest;
+  }
+  if (patch.timer && isOlder(timerStamp(patch.timer), timerStamp(state.timer))) {
     const { timer: _t, ...rest } = patch;
     patch = rest;
   }
-  if (patch.lastUpdate && state.lastUpdate && patch.lastUpdate.time < state.lastUpdate.time) {
+  if (patch.lastUpdate && state.lastUpdate && isOlder(patch.lastUpdate, state.lastUpdate)) {
     const { page: _p, clicks: _c, clicksTotal: _t, lastUpdate: _u, ...rest } = patch;
     return { ...state, ...rest };
   }

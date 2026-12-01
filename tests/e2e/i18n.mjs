@@ -10,6 +10,7 @@
 //                                  pipe and the interface at the same slide, in every window, and the choice survives a reload
 import { execSync } from 'node:child_process';
 import { launch, reporter, serve } from './browser.mjs';
+import { consoleProblem } from '../console-problem.mjs';
 import { makeContext } from './helpers.mjs';
 
 const decks = {
@@ -36,6 +37,10 @@ const problems = [];
 // A page that has no #hud (the print routes): wait until it says it is drawn.
 async function openPrint(base, url) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('console', (m) => {
+    const problem = consoleProblem(m);
+    if (problem) problems.push(problem);
+  });
   page.on('pageerror', (e) => problems.push(String(e)));
   await page.goto(base + url);
   await page.waitForSelector('[data-slide-ng-print="ready"]', { timeout: 20000 });

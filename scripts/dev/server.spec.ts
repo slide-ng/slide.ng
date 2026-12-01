@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { readConfig } from './config.mjs';
+import { MAX_FILE } from './monaco-write.mjs';
 import { startServer } from './server.mjs';
 
 const SLIDES = '---\ntitle: T\n---\n\n# One\n\n<img slide-ng-drag="[1,2,3,4]">\n\n---\n\n# Two\n';
@@ -154,13 +155,51 @@ describe('writes to slides.md', () => {
     ).toBe(415);
     expect((await call('POST', '/__slide-ng/slides/1/drag', '{nope')).status).toBe(400);
   });
+  it('rejects a body that is JSON but not an object, with 400 and not 500', async () => {
+    for (const [method, path] of [
+      ['POST', '/__slide-ng/login'],
+      ['POST', '/__slide-ng/slides/1/drag'],
+      ['PUT', '/__slide-ng/slides/1/source'],
+      ['PUT', '/__slide-ng/slides/1/note'],
+      ['PUT', '/__slide-ng/drawings/1'],
+      ['PUT', '/__slide-ng/monaco/abc123'],
+    ])
+      for (const text of ['null', '7', '"x"', '[]'])
+        expect((await call(method, path, text)).status, `${method} ${path} ${text}`).toBe(400);
+    expect(readFileSync(join(root, 'slides.md'), 'utf8')).toBe(SLIDES);
+  });
   it('rejects a huge body with 413', async () => {
     const r = await call(
       'POST',
       '/__slide-ng/slides/1/drag',
-      JSON.stringify({ site: 0, pos: 'x'.repeat(50_000) }),
+      JSON.stringify({ site: 0, pos: 'x'.repeat(2 * MAX_FILE + 1) }),
     );
     expect(r.status).toBe(413);
+  });
+  it('writes a drag only to the slide the page read: `base` as in the side editor, else 409', async () => {
+    const base = (await call('GET', '/__slide-ng/slides/2/source')).json.raw;
+    const moved =
+      '---\ntitle: T\n---\n\n# One\n\n---\n\n# New\n\n<img slide-ng-drag="[9,9,9,9]">\n\n---\n\n# Two\n';
+    // A slide was inserted above the one the page shows as slide 2: number 2 is another slide now.
+    writeFileSync(join(root, 'slides.md'), moved);
+    const stale = await call('POST', '/__slide-ng/slides/2/drag', {
+      site: 0,
+      pos: '5,6,7,8',
+      base,
+    });
+    expect(stale.status).toBe(409);
+    expect(readFileSync(join(root, 'slides.md'), 'utf8')).toBe(moved);
+    const now = (await call('GET', '/__slide-ng/slides/2/source')).json.raw;
+    const fresh = await call('POST', '/__slide-ng/slides/2/drag', {
+      site: 0,
+      pos: '5,6,7,8',
+      base: now,
+    });
+    expect(fresh.status).toBe(200);
+    expect(readFileSync(join(root, 'slides.md'), 'utf8')).toBe(
+      moved.replace('[9,9,9,9]', '[5,6,7,8]'),
+    );
+    writeFileSync(join(root, 'slides.md'), SLIDES);
   });
   it('rejects positions that are not numbers, and slides that do not exist', async () => {
     expect((await drag({ site: 0, pos: '"><script>alert(1)</script>' })).status).toBe(422);
@@ -179,6 +218,9 @@ describe('writes to slides.md', () => {
       '---\ntitle: T\n"allowOutside\\x52oot": true\n---\n\n# One',
       '---\ntitle: [\nallowOutsideRoot: true\n---\n\n# One', // does not parse: still refused
       '---\ntitle: T\nfonts:\n  allowCustomProvider: true\n---\n\n# One',
+      '---\ntitle: T\n"allowOutside\\x52oot": true\nbad: [unclosed\n---\n\n# One', // escaped, and does not parse
+      '---\ntitle: T\n"allowOutside\\\n  Root": true\nbad: [unclosed\n---\n\n# One', // folded line, does not parse
+      "---\ntitle: T\n'allowCustomProvider': true\nbad: [unclosed\n---\n\n# One",
     ]) {
       const r = await call('PUT', '/__slide-ng/slides/1/source', { raw });
       expect(r.status, raw).toBe(422);

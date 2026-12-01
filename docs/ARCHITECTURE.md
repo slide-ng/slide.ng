@@ -24,39 +24,39 @@ dist/slide-ng/browser
 
 ## The generator (`scripts/`)
 
-| file                                                                                   | job                                                                                                                                     |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate.mjs`                                                                         | entry point: read the deck, write the generated files, optional `--watch`. `SLIDES_FILE=path` builds another deck (tests do)            |
-| `dev.mjs`                                                                              | `npm start`: the same as `slide-ng dev` (`cli/dev.mjs`)                                                                                 |
-| `lib/parse-deck.mjs`                                                                   | read the deck with `@slidev/parser` (`load`: follows `src:` imports), merge headmatter `defaults`                                       |
-| `lib/deck-config.mjs`                                                                  | read the deck's `slide-ng.config.yaml` (`.yml`, `.json`) next to the entry file: its headmatter keys and their lines                    |
-| `lib/layouts.mjs`                                                                      | table of the 21 layouts (component, props, slots) and `layoutName` (fallback with a warning)                                            |
-| `lib/slots.mjs`                                                                        | `::name::` slot sugar: cut a slide's markdown into slots                                                                                |
-| `lib/scoped-style.mjs`                                                                 | pull `<style>` blocks out of a slide and scope them to the slide                                                                        |
-| `lib/to-template.mjs`                                                                  | one piece of markdown -> Angular template string                                                                                        |
-| `lib/emit.mjs`                                                                         | TypeScript source of one slide component                                                                                                |
-| `lib/index-source.mjs`                                                                 | TypeScript source of `index.ts`                                                                                                         |
-| `lib/registry.mjs`                                                                     | table of components that slides can use (and re-export of the layouts)                                                                  |
-| `lib/renamed.mjs`                                                                      | old names of the built-ins (`v-click`, `<slide-toc>`, ...); a slide that uses one fails with `renamed to slide-ng-...` (see RENAMES.md) |
-| `lib/make-css.mjs`                                                                     | build UnoCSS output for the class names found (deck, generated slides and `src/app`)                                                    |
-| `lib/fences.mjs`                                                                       | line scanner that finds code fences, `<<<` snippet lines and `::code-group`, and leaves a placeholder for each                          |
-| `lib/code/meta.mjs`                                                                    | reads a fence's info string: language, `[title]`, `{ranges}`, `{options}`                                                               |
-| `lib/code/highlighter.mjs`, `render-code.mjs`                                          | Shiki (both themes as CSS variables) and the HTML of one highlighted block (with Twoslash)                                              |
-| `lib/code/render-fence.mjs`                                                            | decides what a fence becomes: code, group, magic move, mermaid, plantuml or Monaco                                                      |
-| `lib/code/snippet.mjs`, `magic-move.mjs`, `diagrams.mjs`, `plantuml.mjs`, `monaco.mjs` | one job each; see the file headers                                                                                                      |
-| `lib/math.mjs`                                                                         | cuts `$...$` and `$$...$$` out of the markdown and renders them with KaTeX                                                              |
-| `lib/features.mjs`                                                                     | scans the deck for what it uses (languages, math, Monaco, Magic Move, Twoslash)                                                         |
-| `lib/directives.mjs`, `icons.mjs`, `alerts.mjs`, `footnotes.mjs`                       | `slide-ng-mark` / `slide-ng-motion` modifiers and props, icon tags, GitHub alerts and footnotes                                         |
-| `lib/pack.mjs`                                                                         | JSON -> deflate -> base64, so text with `{{ }}` can travel in an attribute (the browser has `code/unpack.ts`)                           |
-| `lib/protect.mjs`                                                                      | the entity escaping for `{ } @` and the `attr()` helpers                                                                                |
-| `lib/roots.mjs`                                                                        | the roots of a deck (theme, addons, deck folder): find them, read `theme.json`, merge default headmatter                                |
-| `lib/scan-roots.mjs`, `sync-roots.mjs`, `theme-files.mjs`                              | find layouts and components in the roots, copy the roots into `generated/roots`, write `layers.ts`, `setup.ts`, `theme.css`             |
-| `lib/theme-config.mjs`                                                                 | the `themeConfig` headmatter as `--slidev-theme-<key>` variables for `theme.css`, with the checks of the values                         |
-| `lib/head.mjs`                                                                         | tags for `<head>` from the headmatter (title, description, Open Graph, favicon, `htmlAttrs`), escaped                                   |
-| `lib/ui-text.mjs`, `lang.mjs`                                                          | the interface language: `locales/<lang>.json` of the roots merged and checked against `en.ts`, the Angular locale, writes `ui-text.ts`  |
-| `lib/languages.mjs`                                                                    | `languages`: reads the other languages' files, pairs their slides by number, writes `languages.ts` and the `index.ts` that picks one    |
-| `lib/remote-assets.mjs`, `build-options.mjs`                                           | download remote pictures for a build; read the `SLIDE_NG_*` variables that `slide-ng build` sets                                        |
-| `lib/frontmatter-edit.mjs`                                                             | set one key in a deck's headmatter and keep the rest of the file (`theme eject` uses it)                                                |
+| file                                                                                   | job                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `generate.mjs`                                                                         | entry point: read the deck, write the generated files, optional `--watch`. `SLIDES_FILE=path` builds another deck (tests do)                                                      |
+| `dev.mjs`                                                                              | `npm start`: the same as `slide-ng dev` (`cli/dev.mjs`)                                                                                                                           |
+| `lib/parse-deck.mjs`                                                                   | read the deck with `@slidev/parser` (`load`: follows `src:` imports), merge headmatter `defaults`                                                                                 |
+| `lib/deck-config.mjs`                                                                  | read the deck's `slide-ng.config.yaml` (`.yml`, `.json`) next to the entry file: its headmatter keys and their lines                                                              |
+| `lib/layouts.mjs`                                                                      | table of the 21 layouts (component, props, slots) and `layoutName` (fallback with a warning)                                                                                      |
+| `lib/slots.mjs`                                                                        | `::name::` slot sugar: cut a slide's markdown into slots                                                                                                                          |
+| `lib/scoped-style.mjs`                                                                 | pull `<style>` blocks out of a slide and scope them to the slide                                                                                                                  |
+| `lib/to-template.mjs`                                                                  | one piece of markdown -> Angular template string                                                                                                                                  |
+| `lib/emit.mjs`                                                                         | TypeScript source of one slide component                                                                                                                                          |
+| `lib/index-source.mjs`                                                                 | TypeScript source of `index.ts`                                                                                                                                                   |
+| `lib/registry.mjs`                                                                     | table of components that slides can use (and re-export of the layouts)                                                                                                            |
+| `lib/renamed.mjs`                                                                      | old names of the built-ins (`v-click`, `<slide-toc>`, ...); a slide that uses one fails with `renamed to slide-ng-...` (see RENAMES.md)                                           |
+| `lib/make-css.mjs`                                                                     | build UnoCSS output for the class names found (deck, generated slides and `src/app`)                                                                                              |
+| `lib/fences.mjs`                                                                       | line scanner that finds code fences, `<<<` snippet lines and `::code-group`, and leaves a placeholder for each; `readBlocks` and `maskCode` are the one reader of "is this code?" |
+| `lib/code/meta.mjs`                                                                    | reads a fence's info string: language, `[title]`, `{ranges}`, `{options}`                                                                                                         |
+| `lib/code/highlighter.mjs`, `render-code.mjs`                                          | Shiki (both themes as CSS variables) and the HTML of one highlighted block (with Twoslash)                                                                                        |
+| `lib/code/render-fence.mjs`                                                            | decides what a fence becomes: code, group, magic move, mermaid, plantuml or Monaco                                                                                                |
+| `lib/code/snippet.mjs`, `magic-move.mjs`, `diagrams.mjs`, `plantuml.mjs`, `monaco.mjs` | one job each; see the file headers                                                                                                                                                |
+| `lib/math.mjs`                                                                         | cuts `$...$` and `$$...$$` out of the markdown and renders them with KaTeX                                                                                                        |
+| `lib/features.mjs`                                                                     | scans the deck for what it uses (languages, math, Monaco, Magic Move, Twoslash)                                                                                                   |
+| `lib/directives.mjs`, `icons.mjs`, `alerts.mjs`, `footnotes.mjs`                       | `slide-ng-mark` / `slide-ng-motion` modifiers and props, icon tags, GitHub alerts and footnotes                                                                                   |
+| `lib/pack.mjs`                                                                         | JSON -> deflate -> base64, so text with `{{ }}` can travel in an attribute (the browser has `code/unpack.ts`)                                                                     |
+| `lib/protect.mjs`                                                                      | the entity escaping for `{ } @` and the `attr()` helpers                                                                                                                          |
+| `lib/roots.mjs`                                                                        | the roots of a deck (theme, addons, deck folder): find them, read `theme.json`, merge default headmatter                                                                          |
+| `lib/scan-roots.mjs`, `sync-roots.mjs`, `theme-files.mjs`                              | find layouts and components in the roots, copy the roots into `generated/roots`, write `layers.ts`, `setup.ts`, `theme.css`                                                       |
+| `lib/theme-config.mjs`                                                                 | the `themeConfig` headmatter as `--slidev-theme-<key>` variables for `theme.css`, with the checks of the values                                                                   |
+| `lib/head.mjs`                                                                         | tags for `<head>` from the headmatter (title, description, Open Graph, favicon, `htmlAttrs`), escaped                                                                             |
+| `lib/ui-text.mjs`, `lang.mjs`                                                          | the interface language: `locales/<lang>.json` of the roots merged and checked against `en.ts`, the Angular locale, writes `ui-text.ts`                                            |
+| `lib/languages.mjs`                                                                    | `languages`: reads the other languages' files, pairs their slides by number, writes `languages.ts` and the `index.ts` that picks one                                              |
+| `lib/remote-assets.mjs`, `build-options.mjs`                                           | download remote pictures for a build; read the `SLIDE_NG_*` variables that `slide-ng build` sets                                                                                  |
+| `lib/frontmatter-edit.mjs`                                                             | set one key in a deck's headmatter and keep the rest of the file (`theme eject` uses it)                                                                                          |
 
 ### Why placeholders in `to-template.mjs`
 
@@ -64,11 +64,12 @@ Markdown converters would damage Angular syntax (`@if (x) {` is a paragraph to t
 may be changed). So the generator replaces each piece of Angular syntax by a harmless word,
 runs the converter, and puts the original text back. Code fences and inline code are set aside
 the same way and written out escaped, with `ngNonBindable`, so `{{ x }}` inside code stays text.
+HTML comments are set aside too, and a generator word that the author wrote (`NGFENCE0X` and the like) is shielded with a control character.
 Remaining `{`, `}` and `@` in normal text become HTML entities.
 
 ### Code, math and other fences
 
-Fences are cut out first (`fences.mjs`) and written back last (`code/render-fence.mjs`). Syntax is coloured by Shiki while generating,
+Fences are cut out first (`fences.mjs`; backtick and tilde fences, also in a list item or a quote, are read by `readBlocks`, which the style, slot, drag-site, feature and warning scanners use too) and written back last (`code/render-fence.mjs`). Syntax is coloured by Shiki while generating,
 so the browser gets finished HTML inside `<slide-ng-code-block-wrapper>`. That component only adds behaviour: line numbers, the copy button, and the
 highlight ranges, which are an attribute (`ranges="2-3|5"`) turned into classes by the current click. `RangedBlock` is the base class that code and
 math blocks share. Anything with text that Angular would read as a binding (Magic Move steps, Mermaid, Monaco) is passed `pack()`ed.
@@ -142,7 +143,7 @@ and each element turns the signal into CSS classes (`slidev-vclick-hidden` hides
 `Deck` provides `Nav` and `Ui` for itself, so everything inside it (controls, and the slides, which are created
 inside it) can inject them. The URL is the state: `/7?clicks=2`. When the route changes the deck asks `Stage`
 to show the slide: the old slide is removed (or animated away), a new component is created with a fresh `ClicksContext`.
-`?clicks=N` is read when the slide is created and written back with `history.replaceState` as clicks change (left out at click 0, as in Slidev).
+`?clicks=N` is read when the slide is created and written back with `history.replaceState` as clicks change (left out at click 0, as in Slidev). Going to the slide on screen keeps its click in the address.
 Slides get their number and render context (`slide`, `overview`) from two injection tokens, which is how
 `<slide-ng-current-no>` and `<slide-ng-render-when>` know where they are.
 
@@ -174,7 +175,7 @@ the running one at once.
 ### Sync
 
 `SyncState` owns two signals and sends changes through every provided `SYNC_TRANSPORTS` entry; it never knows how messages travel.
-Three channels exist: `shared` (page, clicks, timer, cursor), `drawings` and `hello`. Everything received passes `cleanShared` / `cleanDrawings` first.
+Three channels exist: `shared` (page, clicks, timer, cursor, and the deck browser's address with its stamp `browserAt`, `browserBy`), `drawings` and `hello`; a timer carries the id of the window that changed it (`changedBy`). Everything received passes `cleanShared` / `cleanDrawings` first.
 `startNavSync(nav)` runs on the deck and presenter pages: the presenter's page and clicks are sent, a viewer applies what arrives (an effect keyed on page, clicks and a `lastUpdate` stamp, so an echo is ignored).
 `Nav.ready` and `setContext(no, clicks)` make sure the click count sent belongs to the slide that is really on screen. Adding a transport means one more provider; the dev build adds the WebSocket one.
 
@@ -206,7 +207,7 @@ Writes run one after another so two quick edits cannot overwrite each other. The
 ### slide-ng-drag, layers and canvas
 
 The generator numbers every `slide-ng-drag` (`drag-sites.mjs`) and adds `drag-site="N"`. In the browser the directive reads the place (inline text, or a name looked up in the slide's frontmatter `dragPos`),
-puts the element at it and, on a move, tells `DragState`, which keeps the place for this visit and hands it to the dev server's saver. `generated/layers.ts` imports the layer files that exist;
+puts the element at it and, on a move, tells `DragState`, which keeps the place for this visit and hands it to the dev server's saver together with the slide's text as the page read it (`base`); the server answers 409 and writes nothing when the file has other text for that slide now. `generated/layers.ts` imports the layer files that exist;
 `app-slide-layer` shows one. `zoom` is a CSS variable on the slide element and one rule in `styles.css`.
 
 ## Export, build, themes, CLI and MCP (phase 4)
@@ -235,10 +236,10 @@ folder that carries the marker file `.slide-ng-build`, and removes the work fold
 
 **Roots** (themes and addons; reference in THEMES.md). `generate.mjs` calls `parseDeck` with the roots (theme, addons, deck folder), `theme-files.mjs` copies them into
 `generated/roots/<id>/`, and the app picks up what they bring through generated files: `layers.ts`, `setup.ts` (providers added in `app.config.ts`), `theme.css` (last style in
-`angular.json`) and `generated/public` (a second asset folder). `tsconfig.json` maps `slide-ng/*` to `src/app/*` so copied theme code can import the app. In dev the generator watches the root folders.
+`angular.json`) and `generated/public` (a second asset folder). `tsconfig.json` maps `slide-ng/*` to `src/app/*` so copied theme code can import the app. In dev the generator watches the root folders (and the deck's `uno.config.mjs` and `theme.json`).
 
 **MCP** (`scripts/mcp/`). `index.mjs` is a stdio server (`@modelcontextprotocol/sdk`), `tools.mjs` has the seven tools, `deck-edit.mjs` the text edits (remove, insert, move; pure functions
-tested with the real parser). The dev companion serves the same tools over streamable HTTP at `/__mcp` (`dev/mcp-http.mjs`, proxied like `/__slide-ng`),
+tested with the real parser). The dev companion serves the same tools over streamable HTTP at `/__mcp` (`dev/mcp-http.mjs`, proxied like `/__slide-ng`; only the tools that edit `slides.md` use the companion's write queue),
 with two more from `dev-tools.mjs`: `get_info` and `goto_slide`, which sends a move through the sync hub. Every change is parsed again before it is written, and only the deck's own markdown files are touched (`dev/auth.mjs` `confine`, the same check the dev server uses).
 
 ## Styling

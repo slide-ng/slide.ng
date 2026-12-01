@@ -121,11 +121,18 @@ export async function run({ t, open, press, hud, until, pathOf, windowGroup }) {
     await hud(presenter),
   );
   await press(presenter, 'ArrowUp', 400);
+  t.ok('a slide with notes shows them', (await notes.innerText()).includes('Notes of slide one.'));
+  await press(presenter, 'ArrowDown', 400);
+  await press(presenter, 'ArrowDown', 400);
+  await hudIs(presenter, 'slide 3/4 clicks 0/0');
   t.ok(
     'a slide without notes says so',
-    (await notes.innerText()).includes('No notes for Slide 1.') ||
-      (await notes.innerText()).includes('Notes of slide one.'),
+    (await notes.innerText()).includes('No notes for Slide 3.'),
+    await notes.innerText(),
   );
+  await press(presenter, 'ArrowUp', 400);
+  await press(presenter, 'ArrowUp', 400);
+  await hudIs(presenter, 'slide 1/4 clicks 0/0');
   await press(presenter, 'ArrowDown', 400);
 
   // ---- slider

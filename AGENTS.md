@@ -44,4 +44,4 @@ npm run check:skills   # fails when a doc changed after the skill was synced
 - Update `docs/` in the same change as the code. If a document listed in `skills/GENERATION.md` changes, update the skill too, then run `npm run update:skills-hash` (`docs/AGENT-SKILL.md`). State what is not done or not verified in `docs/STATUS.md`.
 - Never write secrets, absolute local paths or personal data into the repository.
 - Keep the dev server's security rules intact (see SECURITY.md): loopback only, Host and Origin checks, no file names from requests.
-- Do not edit `package-lock.json` by hand, and do not publish: the package is private for now.
+- Do not edit `package-lock.json` by hand, and do not publish by hand: releases go out through the Release workflow (`.github/workflows/release.yml`).

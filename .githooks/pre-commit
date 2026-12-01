@@ -1,9 +1,17 @@
 #!/bin/sh
 # Formats the staged files with Prettier and stages the result.
 # A file that also has unstaged changes is skipped, so a partial `git add -p` stays partial.
+# `git commit <path>` runs the hook on a temporary index; git then puts the old text back in the real one, so nothing is formatted.
 root="$(git rev-parse --show-toplevel)" || exit 0
 cd "$root" || exit 0
 [ -x node_modules/.bin/prettier ] || exit 0
+
+case "${GIT_INDEX_FILE:-}" in
+  *next-index*)
+    echo "pre-commit: not formatting a commit of named paths. Run npm run format before you push." >&2
+    exit 0
+    ;;
+esac
 
 list="$(mktemp)" || exit 0
 trap 'rm -f "$list"' EXIT
