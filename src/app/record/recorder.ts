@@ -24,6 +24,8 @@ export class Recorder {
   readonly lastSize = signal(0);
   readonly active = computed(() => this.state() !== 'idle');
 
+  // True from the click until the browser has answered every permission question: `state` is still idle then.
+  private starting = false;
   private recorder: MediaRecorder | null = null;
   private opened: MediaStream[] = [];
   private chunks: Blob[] = [];
@@ -34,7 +36,8 @@ export class Recorder {
   private pausedTotal = 0;
 
   async start() {
-    if (this.active()) return;
+    if (this.active() || this.starting) return;
+    this.starting = true;
     this.error.set('');
     try {
       const stream = await this.makeStream();
@@ -59,6 +62,8 @@ export class Recorder {
     } catch (e) {
       this.release();
       this.error.set(e instanceof Error ? e.message : 'recording failed');
+    } finally {
+      this.starting = false;
     }
   }
 

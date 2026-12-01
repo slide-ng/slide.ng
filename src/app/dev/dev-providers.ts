@@ -10,6 +10,7 @@ import { DRAG_SAVER } from '../drag/drag-state';
 import { SYNC_TRANSPORTS } from '../sync/transport';
 import { StandingError, showStandingBuildError } from './build-error';
 import { DevApi } from './dev-api';
+import { createDragSaver } from './drag-saver';
 import { watchErrorOverlay } from './error-overlay-paths';
 import { WebSocketTransport } from './ws-transport';
 
@@ -31,11 +32,7 @@ export const DEV_PROVIDERS: (Provider | EnvironmentProviders)[] = isDevMode()
       },
       {
         provide: DRAG_SAVER,
-        useFactory: () => {
-          const api = inject(DevApi);
-          return (s: { slide: number; site: number; pos: string }) =>
-            void api.send('POST', `/slides/${s.slide}/drag`, { site: s.site, pos: s.pos });
-        },
+        useFactory: () => createDragSaver(inject(DevApi)),
       },
     ]
   : [];

@@ -43,7 +43,7 @@ export function mcpDenied(req, ctx) {
   return { status: 401, error: 'password required (send Authorization: Bearer <password>)' };
 }
 
-/** Answers one request to `/__mcp`. `serial` runs a job after the writes before it (routes.mjs). */
+/** Answers one request to `/__mcp`. `serial` runs a job after the writes before it (routes.mjs); the edit tools use it. */
 export async function handleMcp(req, res, ctx, { hub, serial }) {
   const denied = mcpDenied(req, ctx);
   if (denied) throw new HttpError(denied.status, denied.error);
@@ -66,6 +66,7 @@ export async function handleMcp(req, res, ctx, { hub, serial }) {
     tools: [...TOOLS, ...DEV_TOOLS],
     context: {
       hub,
+      serial,
       url: `http://${req.headers.host}/`,
       ...(ctx.remote ? { remoteUrls: ctx.remoteUrls } : {}),
     },
@@ -79,6 +80,7 @@ export async function handleMcp(req, res, ctx, { hub, serial }) {
     server.close();
   });
   await server.connect(transport);
-  // Tools that edit slides.md wait for the companion's own writes, and the other way round.
-  await serial(() => transport.handleRequest(req, res, body));
+  // Only the tools that edit slides.md wait for the companion's own writes, and the other way round (tools.mjs): the queue
+  // is held by a tool, which always ends, not by this request, which does not when the client hangs up.
+  await transport.handleRequest(req, res, body);
 }

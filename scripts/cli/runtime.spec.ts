@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { angularOutput, overlayError, withSlideSources } from './runtime.mjs';
@@ -28,6 +28,17 @@ describe('withSlideSources', () => {
     expect(
       withSlideSources('ERROR src/slides/generated/slide-002.pt-BR.ts:4:1 - NG8001', app),
     ).toBe('ERROR src/slides/generated/slide-002.pt-BR.ts:4:1 (slide 2, slides.pt.md:9) - NG8001');
+  });
+  it('names a slide file whose path holds spaces whole', () => {
+    const app = mkdtempSync(join(tmpdir(), 'slide-ng-runtime-'));
+    mkdirSync(join(app, 'src/slides/generated'), { recursive: true });
+    writeFileSync(
+      join(app, 'src/slides/generated/slide-002.ts'),
+      '// GENERATED from part one/my slides.md:7 (slide 2) - do not edit\n',
+    );
+    expect(withSlideSources('ERROR src/slides/generated/slide-002.ts:4:1 - NG8001', app)).toBe(
+      'ERROR src/slides/generated/slide-002.ts:4:1 (slide 2, part one/my slides.md:7) - NG8001',
+    );
   });
   it('names the line of the markdown the error comes from, and adds the place once', () => {
     const app = mkdtempSync(join(tmpdir(), 'slide-ng-runtime-'));
@@ -59,6 +70,18 @@ describe('withSlideSources', () => {
     // Text that names the place already is left alone (the page's overlay gets it from the terminal's text).
     const named = 'src/slides/generated/slide-002.ts:3:1 (slide 2, slides.md:7)';
     expect(withSlideSources(named, app)).toBe(named);
+  });
+  it('still answers when a component file is gone while the generator rewrites the folder', () => {
+    const app = mkdtempSync(join(tmpdir(), 'slide-ng-runtime-'));
+    const components = join(app, 'src/slides/generated/roots/deck/components');
+    mkdirSync(components, { recursive: true });
+    writeFileSync(
+      join(components, 'counter.ts'),
+      "@Component({ selector: 'my-counter', template: '' }) export class Counter {}",
+    );
+    symlinkSync(join(components, 'gone-now.txt'), join(components, 'gone.ts')); // listed, then gone
+    const error = withSlideSources("NG8001: 'my-countr' is not a known element:", app);
+    expect(error).toContain('(did you mean <my-counter>?)');
   });
   it('says that an @let without its ; declares nothing, and names a near @let name or global', () => {
     const app = mkdtempSync(join(tmpdir(), 'slide-ng-runtime-'));

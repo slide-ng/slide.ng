@@ -11,6 +11,16 @@ const WIDENING = [
   ['fonts.allowCustomProvider', (deck) => deck.headmatter.fonts?.allowCustomProvider === true],
 ];
 
+// `t` with the YAML escapes of a double-quoted key decoded (`\x52`, `\u0052`, a folded line) and the quotes removed.
+const plain = (t) =>
+  t
+    .replace(/\\\r?\n[ \t]*/g, '')
+    .replace(/\\(?:x([\da-f]{2})|u([\da-f]{4})|U(0[\da-f]{7}))/gi, (all, x, u, big) => {
+      const code = parseInt(x ?? u ?? big, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    })
+    .replace(/["']/g, '');
+
 /** The names of the widening settings that `after` has on and `before` did not. */
 export const newlyEnabled = (before, after) =>
   WIDENING.filter(([, on]) => on(after) && !on(before)).map(([name]) => name);
@@ -27,7 +37,8 @@ export async function assertNoWidening(ctx, file, text) {
   } catch (e) {
     if (e instanceof OutsideRootError) throw new HttpError(422, e.message);
     // Text that does not parse (half-typed frontmatter) can still be saved, but not if it mentions a widening setting.
-    const mentions = (t) => (t.match(/allowOutsideRoot|allowCustomProvider/gi) ?? []).length;
+    // A key may be spelled with YAML escapes or quotes, so the text is read as YAML would before it is searched.
+    const mentions = (t) => (plain(t).match(/allowOutsideRoot|allowCustomProvider/gi) ?? []).length;
     if (mentions(text) > mentions(readFileSync(file, 'utf8')))
       throw new HttpError(
         422,

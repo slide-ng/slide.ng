@@ -1,9 +1,11 @@
 // `npm run screenshots` (third part): pictures of the presenter page (three layouts), the notes page, the drawing toolbar,
 // the camera bubble, the drag controls and the side editor, into docs/screenshots/. Uses dist/phase3 (made by `npm run test:e2e`)
 // and, for the side editor, a short dev server session on a copy of the dev test deck.
-import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { launch, serve } from './browser.mjs';
+import { onInterrupt } from './cleanup.mjs';
+import { restore } from './deck.mjs';
+import { startDev, waitForDev } from './dev-run.mjs';
 
 const OUT = 'docs/screenshots';
 mkdirSync(OUT, { recursive: true });
@@ -14,7 +16,6 @@ const browser = await launch([
   '--use-fake-device-for-media-stream',
   '--use-fake-ui-for-media-stream',
 ]);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ready = (page) =>
   page.waitForFunction(
     () => /clicks \d+\/\d+/.test(document.querySelector('#hud')?.innerText ?? ''),
@@ -83,22 +84,19 @@ server.close();
 
 // ---- the side editor needs the dev server
 const WORK = 'tests/e2e/dev/work.md';
+const SNIPPET = 'tests/e2e/dev/work-snippet.ts';
+const removeCopies = () => {
+  for (const f of [WORK, SNIPPET]) rmSync(f, { force: true });
+  rmSync('tests/e2e/dev/.slide-ng', { recursive: true, force: true });
+};
+onInterrupt(removeCopies);
+onInterrupt(restore);
 copyFileSync('tests/e2e/dev/slides.md', WORK);
-copyFileSync('tests/e2e/dev/snippet.ts', 'tests/e2e/dev/work-snippet.ts');
-const dev = spawn('npm', ['start', '--', '--port', '4222'], {
-  stdio: 'ignore',
-  detached: true,
-  env: { ...process.env, SLIDES_FILE: WORK },
-});
+copyFileSync('tests/e2e/dev/snippet.ts', SNIPPET);
+let dev;
 try {
-  for (let i = 0; i < 180; i++) {
-    try {
-      if ((await fetch('http://localhost:4222')).ok) break;
-    } catch {
-      /* not up */
-    }
-    await sleep(1000);
-  }
+  dev = await startDev({ port: 4222, deck: WORK });
+  await waitForDev(dev);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.goto('http://localhost:4222/2');
   await ready(page);
@@ -113,13 +111,8 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/side-editor.png` });
 } finally {
-  try {
-    process.kill(-dev.pid, 'SIGTERM');
-  } catch {
-    /* gone */
-  }
-  for (const f of [WORK, 'tests/e2e/dev/work-snippet.ts']) rmSync(f, { force: true });
-  rmSync('tests/e2e/dev/.slide-ng', { recursive: true, force: true });
+  await dev?.stop();
+  removeCopies();
   await browser.close();
-  spawn('node', ['scripts/generate.mjs'], { stdio: 'ignore' });
+  restore();
 }

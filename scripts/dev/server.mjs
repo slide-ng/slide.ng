@@ -11,6 +11,14 @@ import { createHandler } from './routes.mjs';
 import { createHub } from './ws-hub.mjs';
 import { createWebProxy } from './web-proxy.mjs';
 
+const pathOf = (target) => {
+  try {
+    return new URL(target, 'http://x').pathname;
+  } catch {
+    return ''; // not a URL: answered like any other path that is not ours
+  }
+};
+
 export async function startServer(ctx) {
   if (!ctx.remote && ctx.appPort) {
     const proxy = createWebProxy({
@@ -25,7 +33,9 @@ export async function startServer(ctx) {
   const server = createServer(createHandler(ctx, { hub }));
   // A WebSocket starts as an HTTP request: it gets the same checks as a write (host, origin, password, token).
   server.on('upgrade', (req, socket, head) => {
-    const path = new URL(req.url, 'http://x').pathname;
+    // A refused socket has no listener of its own: a client that resets the connection must not stop the server.
+    socket.on('error', () => {});
+    const path = pathOf(req.url);
     const denied = path === `${API}/ws` ? check(req, ctx) : { status: 404, error: 'not found' };
     if (denied) {
       socket.end(`HTTP/1.1 ${denied.status} ${denied.error}\r\nConnection: close\r\n\r\n`);

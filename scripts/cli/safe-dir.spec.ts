@@ -82,4 +82,19 @@ describe('claimDirectory and publishDirectory', () => {
     expect(() => claimDirectory(join(base, 'out'), base)).toThrow();
     expect(existsSync(join(base, 'out', 'keep.txt'))).toBe(true);
   });
+  it('marks a claimed folder at once, so a copy that stops half way can be built over', () => {
+    const base = tmp();
+    mkdirSync(join(base, 'out'));
+    writeFileSync(join(base, 'out', 'old.js'), 'old');
+    markDirectory(join(base, 'out'));
+    claimDirectory(join(base, 'out'), base);
+    expect(existsSync(join(base, 'out', MARKER))).toBe(true);
+    expect(existsSync(join(base, 'out', 'old.js'))).toBe(false);
+    writeFileSync(join(base, 'out', 'half.js'), 'half a copy'); // the process ends here
+    expect(() => claimDirectory(join(base, 'out'), base)).not.toThrow();
+    mkdirSync(join(base, 'src'));
+    writeFileSync(join(base, 'src', 'index.html'), 'new');
+    expect(() => publishDirectory(join(base, 'src'), join(base, 'out'), base)).not.toThrow();
+    expect(existsSync(join(base, 'out', 'half.js'))).toBe(false);
+  });
 });

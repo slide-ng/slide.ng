@@ -1,4 +1,14 @@
 @let t = drag.active();
+@if (drag.conflict()) {
+  <div
+    id="drag-conflict"
+    data-drag-ui
+    role="status"
+    class="absolute left-2 top-2 text-xs color-red-500"
+  >
+    {{ 'drag.conflict' | t }}
+  </div>
+}
 @if (t && box(); as b) {
   <div
     id="drag-frame"

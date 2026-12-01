@@ -132,7 +132,7 @@ export class Timer {
     this.sync.patchShared({ timer });
   }
   private change(timer: Omit<TimerState, 'changedAt'>) {
-    this.set({ ...timer, changedAt: Date.now() });
+    this.set({ ...timer, changedAt: Date.now(), changedBy: this.sync.id });
   }
 
   start() {

@@ -16,9 +16,20 @@ import { DevApi } from '../dev/dev-api';
 import { noteOf, withNote } from '../dev/note-source';
 import { saveCaret, takeCaret } from '../dev/side-editor-state';
 import { T } from '../i18n/t';
+import { scopedKey } from '../lib/deck-scope';
 
 type Status = 'loading' | 'saved' | 'saving' | 'error' | 'conflict';
 const SAVE_DELAY = 500; // Slidev's NoteEditable waits as long
+// A save rebuilds the deck and reloads the page; what was typed after it went out is kept for a moment and taken back.
+const DRAFT = 'slide-ng-note-draft';
+const FRESH_MS = 15_000;
+interface Draft {
+  no: number;
+  text: string;
+  /** The note as the file had it when the text was made. */
+  saved: string;
+  at: number;
+}
 
 // The presenter's notes as a text box (Slidev's NoteEditable), dev server only. It reads the slide's markdown, shows its
 // note, and writes only the note part back (debounced; Ctrl/Cmd+S at once). Escape or a click outside ends editing.
@@ -74,9 +85,17 @@ export class NoteEditor {
     if (this.no() !== no) return;
     this.loadedNo = no;
     this.base = got?.raw ?? '';
-    this.text.set(noteOf(this.base));
+    const file = noteOf(this.base);
+    this.text.set(file);
     this.loaded.set(!!got);
     this.status.set(got ? 'saved' : 'error');
+    // Typed after the last save went out, before the reload: written now, unless the file's note changed meanwhile.
+    const draft = got && takeDraft(no);
+    if (draft && draft.saved === file && draft.text !== file) {
+      this.text.set(draft.text);
+      this.status.set('saving');
+      this.timer = setTimeout(() => void this.flush(), SAVE_DELAY);
+    }
     afterNextRender(
       () => {
         const area = this.area()?.nativeElement;
@@ -107,6 +126,7 @@ export class NoteEditor {
   protected edit(value: string) {
     this.remember();
     this.text.set(value);
+    this.keep();
     this.status.set('saving');
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), SAVE_DELAY);
@@ -142,7 +162,42 @@ export class NoteEditor {
       raw,
       base: this.base,
     });
-    if (status === 200) this.base = raw;
-    this.status.set(status === 200 ? 'saved' : status === 409 ? 'conflict' : 'error');
+    if (status === 200) {
+      this.base = raw;
+      this.keep();
+    }
+    // Typing that came while the request was out is still waiting.
+    const waiting = this.timer !== undefined;
+    this.status.set(
+      status === 200 ? (waiting ? 'saving' : 'saved') : status === 409 ? 'conflict' : 'error',
+    );
+  }
+
+  private keep() {
+    try {
+      const draft: Draft = {
+        no: this.loadedNo,
+        text: this.text(),
+        saved: noteOf(this.base),
+        at: Date.now(),
+      };
+      sessionStorage.setItem(scopedKey(DRAFT), JSON.stringify(draft));
+    } catch {
+      // no storage: a reload right after typing loses what was not saved yet
+    }
+  }
+}
+
+function takeDraft(no: number): Draft | null {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(scopedKey(DRAFT)) ?? 'null') as Draft | null;
+    return draft?.no === no &&
+      typeof draft.text === 'string' &&
+      typeof draft.saved === 'string' &&
+      Date.now() - draft.at < FRESH_MS
+      ? draft
+      : null;
+  } catch {
+    return null;
   }
 }

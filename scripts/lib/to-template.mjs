@@ -14,8 +14,15 @@ import { extractFootnotes, finishFootnotes } from './footnotes.mjs';
 import { rewriteIcons } from './icons.mjs';
 import { applyAttrSugar } from './attr-sugar.mjs';
 import { htmlSlideLinks, linkRenderer } from './links.mjs';
+import { shield, unshield } from './placeholders.mjs';
 
 export { escapeCode, protect };
+
+// The code of a fence is the author's, as written: it was shielded with the rest of the text.
+const unshieldFence = (f) =>
+  f.group
+    ? { group: f.group.map(unshieldFence) }
+    : { ...f, info: unshield(f.info), code: unshield(f.code) };
 
 // A tag that uses Angular syntax: [x]="..", (x)="..", *x, #x or @x on it. Only an attribute's name counts: `@` or `#` inside a
 // quoted value (`href="mailto:a@b.com"`, `href="/#top"`) is plain HTML.
@@ -64,13 +71,21 @@ export function toTemplate(markdown, ctx = {}) {
   });
 
   // 1. Code fences and inline code are plain text: set them aside first.
-  let { markdown: md, fences } = extractFences(markdown, ctx);
+  let { markdown: md, fences } = extractFences(shield(markdown), ctx);
   const inlines = [];
   // In a table row, `\|` is how a cell writes a pipe, also inside code (as in GitHub's tables).
   md = md.replace(/(?<!\\)(`+)(.+?)\1/g, (_, __, code, at, all) => {
     const row = /^[ \t]*\|/.test(all.slice(all.lastIndexOf('\n', at) + 1));
     return `NGCODE${inlines.push(row ? code.replace(/\\\|/g, '|') : code) - 1}X`;
   });
+
+  // An HTML comment is kept as written: Angular syntax in it is not rewritten, and its `-->` stays the only one.
+  const comments = [];
+  md = md.replace(
+    /<!--[\s\S]*?-->/g,
+    (comment) =>
+      `<!--NGCOMMENT${comments.push(comment.replace(/NG(?:CODE|FENCE)\d+X/g, '')) - 1}X-->`,
+  );
 
   // A type in prose, `Promise<void>` or `Map<string, number>`, is text, not a tag (Angular would stop at `</p>`): a word right
   // before `<` and a type name inside mark it.
@@ -84,7 +99,7 @@ export function toTemplate(markdown, ctx = {}) {
   md = math.markdown;
 
   // Footnote definitions are cut out here and listed again at the end.
-  const footnotes = extractFootnotes(md);
+  const footnotes = extractFootnotes(md, ctx.footnoteDefs);
   md = footnotes.markdown;
 
   // 2. Hide Angular syntax. The Vue-like forms of slide-ng-mark and slide-ng-motion, and icon tags, are rewritten into plain HTML first.
@@ -138,14 +153,18 @@ export function toTemplate(markdown, ctx = {}) {
   const mathAt = (item) => renderMath(item, () => slideWhere(ctx, item.latex));
   html = html.replace(/<p>NGMATH(\d+)X<\/p>/g, (_, i) => mathAt(math.maths[+i]));
   html = html.replace(/NGMATH(\d+)X/g, (_, i) => mathAt(math.maths[+i]));
-  html = html.replace(/<p>NGFENCE(\d+)X<\/p>/g, (_, i) => renderFence(fences[+i], ctx));
-  html = html.replace(/NGFENCE(\d+)X/g, (_, i) => renderFence(fences[+i], ctx)); // in a tight list item
   html = html.replace(
     /NGCODE(\d+)X/g,
     (_, i) => `<code ngNonBindable>${escapeCode(inlines[+i])}</code>`,
   );
-  return html
+  html = html
     .replace(/<ngkeep(\d+)>/g, (_, i) => kept[+i])
     .replace(/<!--NGKEEP(\d+)X-->/g, (_, i) => kept[+i])
+    .replace(/<!--NGCOMMENT(\d+)X-->/g, (_, i) => comments[+i])
     .replace(/NGKEEP(\d+)X/g, (_, i) => kept[+i]);
+  // The code samples go in last, in one pass, so nothing reads the words in them. A bare placeholder is in a tight list item.
+  html = html.replace(/<p>NGFENCE(\d+)X<\/p>|NGFENCE(\d+)X/g, (_, a, b) =>
+    renderFence(unshieldFence(fences[+(a ?? b)]), ctx),
+  );
+  return unshield(html);
 }

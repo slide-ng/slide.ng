@@ -1,11 +1,17 @@
 // @vitest-environment node
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { choosePort, nextFreePort, takeDevLock, updateLockPort } from './dev-lock.mjs';
+import {
+  choosePort,
+  nextFreePort,
+  takeDevLock,
+  takeWorkLock,
+  updateLockPort,
+} from './dev-lock.mjs';
 
 const toolDir = () => join(mkdtempSync(join(tmpdir(), 'devlock-')), '.slide-ng');
 
@@ -26,6 +32,98 @@ describe('takeDevLock', () => {
     writeFileSync(join(dir, 'dev.lock'), JSON.stringify({ pid: +gone.stdout.trim(), port: 1 }));
     expect(() => takeDevLock(dir, 4233)).not.toThrow();
     expect(existsSync(join(dir, 'dev.lock'))).toBe(true);
+  });
+});
+
+const deadPid = () =>
+  +spawnSync(process.execPath, ['-e', 'console.log(process.pid)'], { encoding: 'utf8' }).stdout;
+
+describe('takeDevLock taken over', () => {
+  it('waits for the start that is replacing a stale lock, and then sees its lock', () => {
+    const dir = toolDir();
+    const file = takeDevLock(dir, 4230);
+    writeFileSync(file, JSON.stringify({ pid: deadPid(), port: 1 }));
+    writeFileSync(`${file}.guard`, ''); // another start is replacing the stale lock right now
+    let waited = 0;
+    expect(() =>
+      takeDevLock(dir, 4233, {
+        pause: () => {
+          if (waited++) throw new Error('waited twice');
+          // that start finishes: its lock is in place, its guard is gone
+          writeFileSync(file, JSON.stringify({ pid: process.ppid, port: 4234 }));
+          rmSync(`${file}.guard`);
+        },
+      }),
+    ).toThrow(/already runs for this deck .*port 4234/);
+    expect(JSON.parse(readFileSync(file, 'utf8')).pid).toBe(process.ppid);
+    expect(waited).toBe(1);
+  });
+  it('never lets two starts hold a stale lock', async () => {
+    const lock = join(process.cwd(), 'scripts/cli/dev-lock.mjs');
+    const script = `
+      const { takeDevLock } = await import(${JSON.stringify(lock)});
+      while (Date.now() < +process.argv[2]) {}
+      try { takeDevLock(process.argv[1], 1); console.log('TOOK'); } catch { console.log('REFUSED'); }
+      setInterval(() => {}, 1000);`;
+    for (let round = 0; round < 3; round++) {
+      const dir = toolDir();
+      const file = takeDevLock(dir, 1);
+      writeFileSync(file, JSON.stringify({ pid: deadPid(), port: 1 }));
+      const at = String(Date.now() + 800);
+      const children = Array.from({ length: 4 }, () =>
+        spawn(process.execPath, ['--input-type=module', '-e', script, dir, at], {
+          stdio: ['ignore', 'pipe', 'inherit'],
+        }),
+      );
+      const answers = await Promise.all(
+        children.map(
+          (c) =>
+            new Promise<string>((done) => c.stdout!.once('data', (d) => done(String(d).trim()))),
+        ),
+      );
+      children.forEach((c) => c.kill());
+      expect(answers.filter((a) => a === 'TOOK')).toHaveLength(1);
+    }
+  });
+  it.skipIf(!existsSync('/proc/self/stat'))(
+    'takes over when the recorded pid belongs to another program now',
+    () => {
+      const dir = toolDir();
+      const file = takeDevLock(dir, 4230);
+      const other = spawn('sleep', ['30']);
+      try {
+        writeFileSync(file, JSON.stringify({ pid: other.pid, port: 4231, started: '1' }));
+        expect(() => takeDevLock(dir, 4232)).not.toThrow();
+        expect(JSON.parse(readFileSync(file, 'utf8')).pid).toBe(process.pid);
+      } finally {
+        other.kill();
+      }
+    },
+  );
+  it('names the lock file to delete when it refuses', () => {
+    const dir = toolDir();
+    const file = takeDevLock(dir, 4230);
+    writeFileSync(file, JSON.stringify({ pid: process.ppid, port: 4231 }));
+    expect(() => takeDevLock(dir, 4232)).toThrow(`delete ${file}`);
+  });
+});
+
+describe('takeWorkLock', () => {
+  it('lets one build hold a working copy at a time, and the next one after it is given back', () => {
+    const dir = toolDir();
+    const release = takeWorkLock(dir, 'app-build', 'a build');
+    writeFileSync(release.file, JSON.stringify({ pid: process.ppid }));
+    expect(() => takeWorkLock(dir, 'app-build', 'a build')).toThrow(/a build already runs/);
+    takeWorkLock(dir, 'app-export', 'an export')(); // another working copy is free
+    writeFileSync(release.file, JSON.stringify({ pid: process.pid }));
+    release();
+    expect(existsSync(release.file)).toBe(false);
+    expect(() => takeWorkLock(dir, 'app-build', 'a build')).not.toThrow();
+  });
+  it('does not take the dev server lock', () => {
+    const dir = toolDir();
+    takeDevLock(dir, 4230);
+    expect(() => takeWorkLock(dir, 'app-build', 'a build')).not.toThrow();
   });
 });
 
@@ -88,6 +186,6 @@ describe('updateLockPort', () => {
     const dir = toolDir();
     const file = takeDevLock(dir, 4230);
     updateLockPort(file, 4231);
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ pid: process.pid, port: 4231 });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ pid: process.pid, port: 4231 });
   });
 });

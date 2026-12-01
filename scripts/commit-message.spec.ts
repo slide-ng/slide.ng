@@ -1,3 +1,7 @@
+// @vitest-environment node
+import { spawnSync } from 'node:child_process';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkMessage, SCOPES, TYPES } from './commit-message.mjs';
 
@@ -53,5 +57,31 @@ describe('checkMessage', () => {
   it('rejects trailer lines', () => {
     const message = 'fix: a thing\n\nWhy.\n\nCo-authored-by: Someone <a@example.com>';
     expect(checkMessage(message)[0]).toContain('trailer');
+  });
+});
+
+describe('the command line', () => {
+  const script = fileURLToPath(new URL('./commit-message.mjs', import.meta.url));
+  const cli = (...args: string[]) =>
+    spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', cwd: dirname(script) });
+
+  it('exits with 0 under --warn even when the range or the file cannot be read', () => {
+    for (const args of [
+      ['--range', 'no-such-revision..HEAD'],
+      ['--file', '/no/such/message-file'],
+    ]) {
+      const warned = cli(...args, '--warn');
+      expect(warned.status, warned.stderr).toBe(0);
+      expect(warned.stderr).toContain('commit-message');
+    }
+  });
+
+  it('still fails on an unreadable range without --warn', () => {
+    expect(cli('--range', 'no-such-revision..HEAD').status).toBe(1);
+  });
+
+  it('exits with 0 under --warn for a bad title, and 1 without it', () => {
+    expect(cli('--title', 'Add a thing', '--warn').status).toBe(0);
+    expect(cli('--title', 'Add a thing').status).toBe(1);
   });
 });

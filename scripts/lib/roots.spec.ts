@@ -147,6 +147,16 @@ describe('readManifest', () => {
     expect(warn.mock.calls[0][0]).toContain('"colorSchema" is not read');
     warn.mockRestore();
   });
+  it('reads a theme.json that holds no object as an empty one, and says so', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const text of ['null', '[]', '"x"']) {
+      const dir = folder();
+      writeFileSync(join(dir, 'theme.json'), text);
+      expect(readManifest(dir)).toEqual({ name: undefined, headmatter: {}, layouts: {} });
+    }
+    expect(warn.mock.calls[0][0]).toContain('should be an object');
+    warn.mockRestore();
+  });
   it('refuses broken JSON with the file name', () => {
     const dir = folder();
     writeFileSync(join(dir, 'theme.json'), '{ nope');

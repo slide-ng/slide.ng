@@ -17,7 +17,7 @@ import { mergeHeadmatter, overlayHeadmatter, resolveRoots } from '../lib/roots.m
 import { checkToolDir, removeInside } from '../lib/tool-dir.mjs';
 import { randomPassword, randomSecret } from '../dev/config.mjs';
 import { startWaitingPage } from '../dev/waiting-page.mjs';
-import { ngBinary, prepareApp } from './app-root.mjs';
+import { lockDirFor, ngBinary, prepareApp } from './app-root.mjs';
 import { choosePort, takeDevLock, updateLockPort } from './dev-lock.mjs';
 import { applyLangFlag, applyThemeFlag, parseFlags } from './flags.mjs';
 import { packageRoot } from './package-root.mjs';
@@ -46,6 +46,12 @@ export const DEV_FLAGS = {
   theme: { type: 'string', alias: 't' },
   lang: { type: 'string' },
 };
+
+// Node's arguments that make a child end when this command is killed without a chance to stop it (parent-watch.mjs).
+const watchParent = [
+  '--import',
+  pathToFileURL(join(packageRoot, 'scripts/cli/parent-watch.mjs')).href,
+];
 
 const LOG_LEVELS = ['error', 'warn', 'info', 'silent'];
 
@@ -125,7 +131,8 @@ const freePort = () =>
 export async function devCommand(argv) {
   const plan = devPlan(argv);
   // One deck runs one dev server: both are checked before anything is asked or written (see dev-lock.mjs).
-  const lock = takeDevLock(checkToolDir(dirname(plan.entry)), plan.port);
+  checkToolDir(dirname(plan.entry));
+  const lock = takeDevLock(lockDirFor(plan.entry), plan.port);
   const port = await choosePort(plan.port, plan.host, plan.portGiven);
   if (port !== plan.port) {
     if (plan.log !== 'silent')
@@ -150,6 +157,7 @@ export async function devCommand(argv) {
   // On a terminal, ask for the password (Enter keeps the random one), so it never has to be in the command line.
   if (plan.remote && plan.passwordGenerated && process.stdin.isTTY) {
     const typed = await askPassword('[slide.ng] remote password (Enter for a random one): ');
+    if (typed === null) process.exit(130); // Ctrl-C or Ctrl-D at the prompt
     if (typed)
       Object.assign(plan, { password: typed, passwordFrom: 'prompt', passwordGenerated: false });
   }
@@ -180,6 +188,7 @@ export async function devCommand(argv) {
     SLIDE_NG_HOSTNAMES: plan.remote ? [hostname(), `${hostname()}.local`].join(',') : '',
     // For MCP's get_info: the addresses another machine opens (without the password).
     SLIDE_NG_REMOTE_URLS: addresses.map((a) => `http://${a}:${plan.port}/`).join(','),
+    SLIDE_NG_PARENT_PID: String(process.pid),
   };
   const generate = join(packageRoot, 'scripts/generate.mjs');
   // Not spawnSync: the page that holds the port has to answer while the slides are generated.
@@ -203,11 +212,11 @@ export async function devCommand(argv) {
   let running;
   const startAll = (restart = false) => {
     // The companion gets the Angular build errors over IPC, for a page that is opened or reloaded while one stands.
-    const companion = spawn(process.execPath, [join(packageRoot, 'scripts/dev/server.mjs')], {
-      cwd: appRoot,
-      env,
-      stdio: [...stdio, 'ipc'],
-    });
+    const companion = spawn(
+      process.execPath,
+      [...watchParent, join(packageRoot, 'scripts/dev/server.mjs')],
+      { cwd: appRoot, env, stdio: [...stdio, 'ipc'] },
+    );
     const tellCompanion = (message) => {
       if (companion.connected) companion.send(message, () => {});
     };
@@ -257,7 +266,11 @@ export async function devCommand(argv) {
       }
     };
     const children = [
-      spawn(process.execPath, [generate, '--watch'], { cwd: appRoot, env, stdio }),
+      spawn(process.execPath, [...watchParent, generate, '--watch'], {
+        cwd: appRoot,
+        env,
+        stdio,
+      }),
       companion,
       angularServer([ngBinary(), ...ngServeArgs(plan, restart)], {
         appRoot,
@@ -265,6 +278,7 @@ export async function devCommand(argv) {
           ...ngServeEnv(env),
           SLIDE_NG_WAIT_PORT: String(plan.port),
           SLIDE_NG_WAIT_SECRET: secret,
+          ...(ownGroup && { SLIDE_NG_OWN_GROUP: '1' }),
         },
         quiet,
         onBuild,
@@ -414,7 +428,7 @@ const stopChild = (child) =>
 function angularServer(ngArgs, { appRoot, env, quiet, onBuild, onOutput }) {
   // wait-for-port.mjs lets the waiting page (waiting-page.mjs) hand the port over when the first good build is done.
   const preload = pathToFileURL(join(packageRoot, 'scripts/dev/wait-for-port.mjs')).href;
-  const child = spawn(process.execPath, ['--import', preload, ...ngArgs], {
+  const child = spawn(process.execPath, [...watchParent, '--import', preload, ...ngArgs], {
     cwd: appRoot,
     env: process.stdout.isTTY ? { ...env, FORCE_COLOR: '1' } : env,
     stdio: ['ignore', 'pipe', 'pipe'],

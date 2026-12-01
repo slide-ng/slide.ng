@@ -20,6 +20,10 @@ describe('titles', () => {
     expect(pageTitle({ title: 'My deck', titleTemplate: '%s | me' })).toBe('My deck | me');
     expect(pageTitle({})).toBe('slide.ng');
   });
+  it('keeps a dollar sign in the title as written', () => {
+    expect(applyTitleTemplate('%s | Talk', 'Save $$ and $&')).toBe('Save $$ and $& | Talk');
+    expect(pageTitle({ title: 'Save $$', titleTemplate: '%s | Talk' })).toBe('Save $$ | Talk');
+  });
 });
 
 describe('the description from info', () => {
@@ -136,6 +140,21 @@ describe('renderIndexHtml', () => {
     expect(html).toContain('<link rel="icon" href="fav.png" type="image/png">');
     expect(html).not.toContain('favicon.ico');
     expect(html).toContain('<meta name="author" content="me">');
+  });
+  it('writes dollar signs in the title, the description and the attributes as they are', () => {
+    const html = renderIndexHtml(
+      template,
+      headParts({
+        title: 'Save $$ today, $& and $`',
+        info: 'Costs $5 and $& end',
+        htmlAttrs: { 'data-price': '$$5' },
+      }),
+    );
+    expect(html).toContain('<title>Save $$ today, $&amp; and $`</title>');
+    expect(html).toContain('content="Costs $5 and $&amp; end"');
+    expect(html).toContain('data-price="$$5"');
+    expect(html.match(/<\/head>/g)?.length).toBe(1);
+    expect(html.match(/<title>/g)?.length).toBe(1);
   });
   it('keeps the template icon without a favicon, and drops bad attribute names', () => {
     const warnings: string[] = [];

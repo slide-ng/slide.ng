@@ -4,7 +4,7 @@ import { LAYERS } from '../../slides/generated/layers';
 import { LAYER_STEP, SLIDE_NO } from './slide-context';
 
 // Shows one of the deck's layer components (src/app/layers/*.ts): `global-top` and `global-bottom` once
-// over or under all slides, `slide-top` and `slide-bottom` inside every slide. The layer covers the slide
+// over or under all slides (built again for each slide only when the layer reads `SLIDE_NO`), `slide-top` and `slide-bottom` inside every slide. The layer covers the slide
 // but lets clicks through; give your own elements `pointer-events: auto` if they need the mouse.
 @Component({
   selector: 'app-slide-layer',
@@ -21,16 +21,20 @@ export class SlideLayer {
   at = input<{ current: number; total: number } | null>(null);
   protected component = computed(() => LAYERS[this.name()]);
   private parent = inject(Injector);
+  // A layer that never asked for SLIDE_NO has nothing to refresh, so it stays (with its state) from slide to slide.
+  private made: Injector | null = null;
+  private numbered = false;
   protected injector = computed(() => {
     const no = this.no();
-    return no == null
-      ? this.parent
-      : Injector.create({
-          providers: [
-            { provide: SLIDE_NO, useValue: no },
-            { provide: LAYER_STEP, useValue: this.at },
-          ],
-          parent: this.parent,
-        });
+    if (no == null) return this.parent;
+    if (this.made && !this.numbered) return this.made;
+    this.numbered = false;
+    return (this.made = Injector.create({
+      providers: [
+        { provide: SLIDE_NO, useFactory: () => ((this.numbered = true), no) },
+        { provide: LAYER_STEP, useValue: this.at },
+      ],
+      parent: this.parent,
+    }));
   });
 }

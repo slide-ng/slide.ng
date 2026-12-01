@@ -1,5 +1,5 @@
 // The sync mode menu of the bar (Slidev's SyncControls): both ways, receive only, send only, off.
-export async function run({ t, base, open, press, hud, windowGroup }) {
+export async function run({ t, base, open, press, hud, windowGroup, track }) {
   const group = await windowGroup();
   const presenter = await open('/presenter/1', undefined, undefined, group);
   const viewer = await open('/1', undefined, undefined, group);
@@ -132,7 +132,7 @@ export async function run({ t, base, open, press, hud, windowGroup }) {
   // A viewer on another machine (a host that is not localhost, phase3.mjs maps remote.test here) only follows
   // (nav-sync.ts): the modes that send are disabled and the menu says why; the button's up arrow is off.
   const elsewhere = await windowGroup();
-  const far = await elsewhere.newPage();
+  const far = track(await elsewhere.newPage());
   await far.goto(base.replace('localhost', 'remote.test') + '/1');
   await far.waitForSelector('#hud');
   await openMenu(far);

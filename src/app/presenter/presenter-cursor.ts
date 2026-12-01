@@ -1,4 +1,13 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Nav } from '../lib/nav';
 import { SyncState } from '../sync/sync-state';
 import { PresenterPrefs } from './prefs';
@@ -12,6 +21,7 @@ import { PresenterPrefs } from './prefs';
     class: 'pointer-events-none text-xl',
     '(window:focus)': 'focused.set(true)',
     '(window:blur)': 'focused.set(false)',
+    '(window:pagehide)': 'stopSharing()',
     '(document:pointermove)': 'move($event)',
     '(document:pointerleave)': 'mouse.set(null)',
   },
@@ -25,6 +35,7 @@ export class PresenterCursor {
   protected focused = signal(document.hasFocus());
   /** Our own mouse over the slide, in percent. */
   protected mouse = signal<{ x: number; y: number } | null>(null);
+  private sharing = false; // our cursor is in the shared state
   private frame = 0;
   private last = { x: 0, y: 0 }; // the newest mouse position in the window
 
@@ -42,7 +53,7 @@ export class PresenterCursor {
 
   constructor() {
     // Share our mouse (presenter only). `null` tells the others the cursor left the slide.
-    let sharing = false;
+    inject(DestroyRef).onDestroy(() => this.stopSharing());
     effect(() => {
       if (!this.nav.isPresenter) return;
       const m = this.mouse(),
@@ -50,12 +61,9 @@ export class PresenterCursor {
         style = this.prefs.cursorStyle();
       untracked(() => {
         if (m && show) {
-          sharing = true;
+          this.sharing = true;
           this.sync.patchShared({ cursor: { ...m, style } });
-        } else if (sharing) {
-          sharing = false;
-          this.sync.patchShared({ cursor: null });
-        }
+        } else this.stopSharing();
       });
     });
     // The laser hides the real cursor on the slide.
@@ -67,6 +75,13 @@ export class PresenterCursor {
           !!this.mouse(),
       ),
     );
+  }
+
+  // The page closes, or leaves the slide: the others must not keep a cursor that no longer moves.
+  protected stopSharing() {
+    if (!this.sharing) return;
+    this.sharing = false;
+    this.sync.patchShared({ cursor: null });
   }
 
   // Once per frame is enough, and it keeps the message rate low. The frame uses the newest position.

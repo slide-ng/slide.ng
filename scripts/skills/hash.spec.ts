@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readdirSync } from 'node:fs';
 import {
   checkDrift,
   describeDrift,
@@ -79,6 +80,14 @@ describe('the manifest', () => {
     expect(parseManifest(generation).files['SKILL.md'].sources).toEqual({ 'README.md': '' });
     expect(() => parseManifest('no block')).toThrow('no <!-- skills-hash:begin -->');
   });
+  it('writes the table padded, the way Prettier does', () => {
+    const rows = updatedGeneration(root)
+      .split('\n')
+      .filter((line: string) => line.startsWith('| '));
+    expect(rows.length).toBe(4);
+    expect(new Set(rows.map((line: string) => line.length)).size).toBe(1);
+    expect(rows[1]).toMatch(/^\| -+ \| -+ \|$/);
+  });
   it('is written back with the table of sources', () => {
     const text = updatedGeneration(root);
     expect(text).toContain('| `references/core-a.md` | `docs/A.md`, `docs/B.md` |');
@@ -104,6 +113,14 @@ describe('checkDrift', () => {
       { file: 'skills/slide-ng/references/core-a.md', changed: ['docs/B.md'] },
     ]);
     expect(describeDrift(result)).toContain('npm run update:skills-hash');
+  });
+  it('is stale when the recorded combined hash is not the one of the sources', () => {
+    const text = updatedGeneration(root);
+    const edited = text.replace(/("references\/core-a\.md": \{[\s\S]*?"hash": ")\w+/, '$1deadbeef');
+    writeFileSync(join(root, 'skills/GENERATION.md'), edited);
+    expect(checkDrift(root).stale).toEqual([
+      { file: 'skills/slide-ng/references/core-a.md', changed: ['the recorded hash'] },
+    ]);
   });
   it('reports a reference that is not listed, a listed file that is gone, and a missing source', () => {
     writeFileSync(join(root, 'skills/GENERATION.md'), updatedGeneration(root));
@@ -133,11 +150,50 @@ describe('the scripts', () => {
     expect(script('update-skills-hash.mjs').stdout).toContain('core-a.md');
     expect(script('check-skills-drift.mjs').status).toBe(0);
   });
+  it('update does not say the hashes are fine while a file is not listed', () => {
+    script('update-skills-hash.mjs');
+    put('skills/slide-ng/references/extra.md', 'x');
+    const run = script('update-skills-hash.mjs');
+    expect(run.status).toBe(1);
+    expect(run.stdout).not.toContain('already up to date');
+    expect(run.stderr).toContain('extra.md is not listed');
+  });
   it('check fails for a file that is not listed', () => {
     script('update-skills-hash.mjs');
     put('skills/slide-ng/references/extra.md', 'x');
     const failed = script('check-skills-drift.mjs');
     expect(failed.status).toBe(1);
     expect(failed.stderr).toContain('extra.md is not listed');
+  });
+});
+
+// A document that no skill file lists as a source is invisible to the drift guard: list it, or say here why not.
+const NOT_SOURCES: Record<string, string> = {
+  'AGENT-SKILL.md': 'describes the skill itself',
+  'DECISIONS.md': 'a history of choices',
+  'SECURITY-MODEL.md': 'what the project defends, not how to write a deck',
+  'SIGNING.md': 'how the repository history is signed',
+  'UI-STRINGS.md': 'the interface text keys',
+};
+
+describe('the real GENERATION.md', () => {
+  const sources = new Set(
+    Object.values(
+      parseManifest(readFileSync(join(REPO, 'skills/GENERATION.md'), 'utf8')).files,
+    ).flatMap((entry) => Object.keys((entry as { sources: object }).sources)),
+  );
+  it('lists every document of docs/ as a source or as a known non-source', () => {
+    const docs = readdirSync(join(REPO, 'docs')).filter((f) => f.endsWith('.md'));
+    const missing = docs.filter((f) => !sources.has(`docs/${f}`) && !(f in NOT_SOURCES));
+    expect(missing).toEqual([]);
+  });
+  it('watches the pages the command line parts of the skill are copied from', () => {
+    for (const source of [
+      'docs/CLI.md',
+      'docs/RENAMES.md',
+      'package.json',
+      'scripts/export/options.mjs',
+    ])
+      expect(sources, source).toContain(source);
   });
 });

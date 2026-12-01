@@ -12,7 +12,7 @@ fonts:
   mono: Fira Code
   weights: '400,600'
   italic: false
-  provider: google # google, coollabs, none, or a Google-compatible css2 address
+  provider: google # google, coollabs or none (another address needs allowCustomProvider)
   selfHost: true # download the font files into the build
 ```
 

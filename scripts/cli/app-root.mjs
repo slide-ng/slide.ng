@@ -4,9 +4,9 @@
 //   `app-build` or `app-export`, made fresh from this package each time, so nothing is ever written into the installed package.
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -31,6 +31,10 @@ export function isInPlace(entry) {
 // export while the dev server runs does not replace the files under it.
 export const appRootFor = (entry, folder = 'app') =>
   isInPlace(entry) ? packageRoot : join(dirname(resolve(entry)), '.slide-ng', folder);
+
+/** The `.slide-ng` folder that holds the locks of a deck's working copies: the package's own for a deck built in place (they share it). */
+export const lockDirFor = (entry) =>
+  checkToolDir(isInPlace(entry) ? packageRoot : dirname(resolve(entry)));
 
 /** The `ng` program of this package's @angular/cli, wherever npm put it. */
 /** The path of @angular/core's package.json as this package resolves it. */
@@ -118,8 +122,18 @@ export function prepareApp(entry, folder = 'app') {
   // higher up. It is linked as the copy's own node_modules, and the build keeps that path (preserveSymlinks), because the
   // dev server only serves files under <copy>/node_modules: Monaco's icon font was refused from the real path.
   const modules = dirname(dirname(dirname(ngCore())));
-  if (!existsSync(join(root, 'node_modules')))
-    symlinkSync(modules, join(root, 'node_modules'), 'dir');
+  // A link from an earlier run may be dangling or point at another install: replace it unless it is this one.
+  const link = join(root, 'node_modules');
+  let linked = null;
+  try {
+    linked = readlinkSync(link);
+  } catch {
+    // absent, or not a link
+  }
+  if (linked !== modules) {
+    removeInside(link, root);
+    symlinkSync(modules, link, 'dir');
+  }
   const config = JSON.parse(readFileSync(join(root, 'angular.json'), 'utf8'));
   for (const project of Object.values(config.projects ?? {}))
     if (project.architect?.build?.options) project.architect.build.options.preserveSymlinks = true;

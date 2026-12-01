@@ -137,7 +137,12 @@ function isMain() {
 if (isMain()) {
   const args = process.argv.slice(2);
   const warnOnly = args.includes('--warn');
-  const ok = run(args.filter((arg) => arg !== '--warn'));
+  let ok = false;
+  try {
+    ok = run(args.filter((arg) => arg !== '--warn'));
+  } catch (error) {
+    console.error(`commit-message: ${error.message}`);
+  }
   if (!ok) console.error('See docs/contributing/commit-message-guidelines.md.');
   process.exit(ok || warnOnly ? 0 : 1);
 }

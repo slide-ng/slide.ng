@@ -31,6 +31,8 @@ interface Draft {
   start: number;
   end: number;
   at: number;
+  /** The notes as the page knew them from the files when the text was made: what the text is a change of. */
+  saved: (string | null)[];
 }
 
 // The route /notes-edit (Slidev's notes editor, dev only): every note in one text, after `--- #N` lines. What is typed is saved
@@ -75,6 +77,7 @@ export class NotesEditPage {
     // while they load land in the text too.
     const draft = this.draft;
     if (draft) {
+      this.saved = draft.saved;
       this.text.set(draft.text);
       afterNextRender(
         () => {
@@ -101,7 +104,22 @@ export class NotesEditPage {
     if (!notes) return this.status.set('offline');
     this.saved = notes;
     this.status.set('saved');
-    if (!this.draft) return this.text.set(notesToText(notes.map((n) => n ?? '')));
+    const draft = this.draft;
+    if (!draft) return this.text.set(notesToText(notes.map((n) => n ?? '')));
+    // A note that the files have changed since the draft was made (another editor saved it) stays as the files have it, and
+    // is not written over; if the draft had typing in it too, that is lost and the page says so.
+    const typed = textToNotes(this.text(), SLIDES.length);
+    let conflict = false;
+    if (Array.isArray(typed)) {
+      const merged = typed.map((note, i) => {
+        const before = draft.saved[i] ?? '';
+        if ((notes[i] ?? '') === before) return note;
+        conflict ||= note !== before;
+        return notes[i] ?? '';
+      });
+      this.text.set(notesToText(merged));
+    }
+    if (conflict) return this.status.set('conflict');
     // What was not saved before the reload, and what was typed since, is saved now.
     this.edit(this.text());
   }
@@ -109,18 +127,23 @@ export class NotesEditPage {
   protected edit(value: string) {
     this.edits++;
     this.text.set(value);
-    const area = this.area()?.nativeElement;
-    keepDraft({
-      text: value,
-      start: area?.selectionStart ?? 0,
-      end: area?.selectionEnd ?? 0,
-      at: Date.now(),
-    });
+    this.keep(value);
     if (this.status() === 'loading') return; // saved once the notes are read (load)
     clearTimeout(this.timer);
     if (!Array.isArray(textToNotes(value, SLIDES.length))) return this.status.set('invalid');
     this.status.set('saving');
     this.timer = setTimeout(() => (this.saving = this.saving.then(() => this.save())), SAVE_DELAY);
+  }
+
+  private keep(text: string) {
+    const area = this.area()?.nativeElement;
+    keepDraft({
+      text,
+      start: area?.selectionStart ?? 0,
+      end: area?.selectionEnd ?? 0,
+      at: Date.now(),
+      saved: [...this.saved],
+    });
   }
 
   // One request per changed note, one after the other; a note outside the project's files is never written.
@@ -137,6 +160,7 @@ export class NotesEditPage {
       const status = await this.store.save(i + 1, note, base);
       if (status !== 200) return this.status.set(status === 409 ? 'conflict' : 'error');
       this.saved[i] = note;
+      this.keep(this.text());
     }
     if (edits === this.edits) this.status.set(outside ? 'outside' : 'saved');
   }
@@ -191,7 +215,7 @@ function dropEarlyKeys() {
 function takeDraft(): Draft | null {
   try {
     const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null;
-    return draft && Date.now() - draft.at < FRESH_MS ? draft : null;
+    return draft && Array.isArray(draft.saved) && Date.now() - draft.at < FRESH_MS ? draft : null;
   } catch {
     return null;
   }

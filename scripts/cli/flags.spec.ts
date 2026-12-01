@@ -31,6 +31,12 @@ describe('parseFlags', () => {
     });
     expect(parseFlags(['--remote=pw'], spec).flags).toEqual({ remote: 'pw' });
   });
+  it('an optional flag is off for false, 0, no and off, in any case', () => {
+    for (const word of ['false', 'FALSE', '0', 'no', 'No', 'off'])
+      expect(parseFlags([`--remote=${word}`], spec).flags).toEqual({ remote: false });
+    expect(parseFlags(['--remote=nope'], spec).flags).toEqual({ remote: 'nope' });
+    expect(parseFlags(['--open=off'], spec).flags).toEqual({ open: false });
+  });
   it('keeps positionals and everything after --', () => {
     const r = parseFlags(['my.md', '--open', '--', '--port', 'x'], spec);
     expect(r.positionals).toEqual(['my.md', '--port', 'x']);

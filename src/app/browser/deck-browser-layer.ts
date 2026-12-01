@@ -143,6 +143,7 @@ export class DeckBrowserLayer {
     this.dropMark.set(null);
   }
 
+  // The deck's own shortcuts cannot be deleted, so a removal is remembered for them; a bookmark or a visit leaves the list.
   private removed = signal(new Set<string>());
   protected removeTile(url: string) {
     this.browser.removeBookmark(url);
@@ -214,10 +215,8 @@ export class DeckBrowserLayer {
 
   protected sections = computed(() => {
     const seen = new Set<string>();
-    const pick = (list: Visited[], max: number) =>
-      list
-        .filter((t) => !this.removed().has(t.url) && !seen.has(t.url) && !!seen.add(t.url))
-        .slice(0, max);
+    const pick = (list: Visited[], max: number, hidden = new Set<string>()) =>
+      list.filter((t) => !hidden.has(t.url) && !seen.has(t.url) && !!seen.add(t.url)).slice(0, max);
     const show = this.browser.prefs().tiles;
     return [
       {
@@ -230,6 +229,7 @@ export class DeckBrowserLayer {
           ? pick(
               this.browser.config.tabs.map((t) => ({ ...t, icon: siteIcon(t.url) })),
               12,
+              this.removed(),
             )
           : [],
       },
@@ -259,10 +259,15 @@ export class DeckBrowserLayer {
     return url;
   }
 
+  // Whether the person typed in the field since they last clicked into it: the address it shows from a page does not count.
+  protected edited = false;
+
   protected go(e: Event, input: HTMLInputElement) {
     e.preventDefault();
     const url = addressOrSearch(input.value, this.browser.search());
     if (!url) return;
+    if (this.edited) this.browser.allow(url);
+    this.edited = false;
     const tab = this.browser.active();
     if (tab) this.browser.navigate(tab.id, url);
     else this.browser.openUrl(url);

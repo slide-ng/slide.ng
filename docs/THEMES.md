@@ -228,7 +228,7 @@ version can change the built-in rules under your copy.
 
 The generator copies each root's folders into `src/slides/generated/roots/<id>/` and merges the `public/` folders into
 `src/slides/generated/public/`. It writes `layers.ts`, `setup.ts` (the providers) and `theme.css` (the `@import`s of the styles, the `fonts` and the `themeConfig` variables).
-Symbolic links are never copied. In dev mode the folders of themes and addons are watched, so an edit regenerates and reloads.
+Symbolic links are never copied. In dev mode the folders of themes and addons are watched, so an edit regenerates and reloads. The deck's own `uno.config.mjs` and `theme.json` are watched too.
 
 ## Limits
 

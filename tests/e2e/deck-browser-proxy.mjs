@@ -4,9 +4,11 @@
 // link that opens a new window becomes a tab, a sign-in with a default (Lax) cookie or a cookie set by a script stays signed in,
 // a form of another site gets none of those cookies, and the proxy refuses the deck's own servers and local addresses the deck
 // did not open, and links followed in one window move a second window of the deck along in the same tab.
-import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { launch, reporter } from './browser.mjs';
+import { onInterrupt } from './cleanup.mjs';
+import { restore } from './deck.mjs';
+import { startDev, waitForDev } from './dev-run.mjs';
 
 const PORT = 4241;
 const SITE = 47121;
@@ -65,26 +67,10 @@ const evil = http.createServer((req, res) => {
 });
 await new Promise((r) => evil.listen(EVIL, r));
 
-const dev = spawn('npm', ['start', '--', '--port', String(PORT)], {
-  stdio: 'ignore',
-  detached: true,
-  env: { ...process.env, SLIDES_FILE: 'tests/e2e/deck-browser/slides.md' },
-});
-const stop = () => {
-  try {
-    process.kill(-dev.pid, 'SIGTERM');
-  } catch {
-    return;
-  }
-};
-process.on('exit', stop);
-for (let i = 0; i < 180; i++) {
-  try {
-    if ((await fetch(`http://localhost:${PORT}/`)).ok) break;
-  } catch {
-    await sleep(1000);
-  }
-}
+onInterrupt(restore);
+const DECK = 'tests/e2e/deck-browser/slides.md';
+const dev = await startDev({ port: PORT, deck: DECK });
+await waitForDev(dev);
 
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -337,5 +323,6 @@ t.ok('no page errors', problems.length === 0, JSON.stringify(problems));
 await browser.close();
 site.close();
 evil.close();
-stop();
+await dev.stop();
+restore();
 process.exit(t.done());

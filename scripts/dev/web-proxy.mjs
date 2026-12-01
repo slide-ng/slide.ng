@@ -275,10 +275,23 @@ const escape = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};
 
 const charsetOf = (type) => /charset=([\w-]+)/i.exec(type)?.[1] ?? 'utf-8';
 
+// An abort signal that fires after `ms` without a call of `touch()`; `stop()` ends the wait.
+function idleSignal(ms) {
+  const controller = new AbortController();
+  let timer;
+  const touch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), ms);
+  };
+  touch();
+  return { signal: controller.signal, touch, stop: () => clearTimeout(timer) };
+}
+
 export function createWebProxy({
   deckOrigins = [],
   blockedPorts = [],
   fetch: get = undiciFetch,
+  idleMs = 30_000,
 } = {}) {
   const key = randomBytes(6).toString('hex');
   const allowed = new Set();
@@ -334,6 +347,7 @@ export function createWebProxy({
         'Not shown here',
         `${escape(origin)} is on this computer or network, and the deck did not open it.`,
       );
+    let wait;
     try {
       if (!(await targetAllowed(target, [...blockedPorts, port], allowed))) return refuse();
       if (path === COOKIE_PATH) return await scriptCookie(req, res, origin);
@@ -342,12 +356,15 @@ export function createWebProxy({
       const sent = requestHeaders(req, { key, target });
       const cookie = await jar.header(target, context);
       if (cookie) sent.cookie = cookie;
+      // The limit is for a silent upstream (no answer, or no data for `idleMs`), not for the whole answer: streams run on.
+      wait = idleSignal(idleMs);
+      res.on('close', wait.stop);
       const upstream = await get(target, {
         method: req.method,
         headers: sent,
         body,
         redirect: 'manual',
-        signal: AbortSignal.timeout(30_000),
+        signal: wait.signal,
         dispatcher: agentFor(target),
       });
       await jar.store(upstream.headers.getSetCookie?.() ?? [], target, context);
@@ -360,6 +377,7 @@ export function createWebProxy({
           : null;
       if (rewrite && req.method !== 'HEAD' && upstream.body) {
         const bytes = await upstream.arrayBuffer();
+        wait.stop();
         const text = new TextDecoder(charsetOf(type)).decode(bytes);
         headers['content-type'] = type.replace(/;\s*charset=[\w-]+/i, '') + '; charset=utf-8';
         const visible = await jar.visible(target);
@@ -371,9 +389,11 @@ export function createWebProxy({
       res.writeHead(upstream.status, headers);
       if (!upstream.body || req.method === 'HEAD') return res.end();
       Readable.fromWeb(upstream.body)
+        .on('data', wait.touch)
         .on('error', () => res.destroy())
         .pipe(res);
     } catch (e) {
+      wait?.stop();
       if (!res.headersSent && e?.cause?.code === 'ELOCAL') refuse();
       else if (!res.headersSent)
         html(

@@ -242,6 +242,13 @@ describe('indexSource', () => {
 });
 
 describe('plainTitle', () => {
+  it('does not read a $ in inline code as math', () => {
+    expect(plainTitle('Using `$HOME` and `$PATH`')).toBe('Using $HOME and $PATH');
+    expect(plainTitle('Price is $5 or `$x`')).toBe('Price is $5 or $x');
+  });
+  it('leaves the generator words in a title as they are', () => {
+    expect(plainTitle('About NGESC0X and NGMATH0X')).toBe('About NGESC0X and NGMATH0X');
+  });
   it('drops the markdown of a heading, keeps words with underscores', () => {
     expect(plainTitle('With `code` and [a link](https://x.org)')).toBe('With code and a link');
     expect(plainTitle('**Bold** and _it_ and snake_case_name')).toBe(
@@ -564,6 +571,13 @@ describe('warnInlineControlFlow', () => {
     expect(warn.mock.calls[0][0]).toContain('slide 2');
     warn.mockRestore();
   });
+  it('does not warn about code in a list item or a quote', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warnInlineControlFlow('- a\n\n  ```html\n  Status: @if (on) { yes\n  ```', 2);
+    warnInlineControlFlow('> ```html\n> Status: @if (on) { yes\n> ```', 2);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
 
 describe('slideSource: pictures that public/ does not have', () => {
@@ -622,5 +636,20 @@ describe('slideSource: pictures that public/ does not have', () => {
         '![](https://example.com/a.png) ![](//cdn.example.com/b.png)\n\n`<img src="/x.png">`',
       ),
     ).toEqual([]);
+  });
+});
+
+describe('slideSource: footnotes and slots', () => {
+  it('lists a note in the slot that uses it, wherever the definition is', () => {
+    const src = slideSource(
+      slide(
+        { layout: 'two-cols' },
+        'Left text[^1]\n\n::right::\n\nRight text[^2]\n\n[^1]: Left note\n[^2]: Right note',
+      ),
+      2,
+    );
+    expect(src).toContain('Left note');
+    expect(src).toContain('Right note');
+    expect(src).not.toContain('[^1]');
   });
 });

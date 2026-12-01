@@ -158,6 +158,7 @@
   "editor.saving": "Kaydediliyor...",
   "editor.error": "Kaydedilemedi",
   "editor.conflict": "Dosya başka bir yerde değişti, kaydedilmedi: metninizi kopyalayıp slaytı yeniden açın",
+  "drag.conflict": "Kaydedilmedi: slayt dosyada değişti. Sayfayı yeniden yükleyin.",
   "editor.problem": "slides.md okunamadı, son çalışan sürüm gösteriliyor: {problem}",
   "editor.problemSlides": "Bazı slaytlar okunamadı ve dışarıda bırakıldı: {problem}",
   "dev.password": "Bu slide.ng oturumunun parolası",

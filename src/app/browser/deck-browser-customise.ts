@@ -191,7 +191,10 @@ export class DeckBrowserCustomise {
 
   protected async findWeatherPlace(input: HTMLInputElement) {
     if (!input.value.trim()) return;
+    const run = ++this.locateRun;
+    this.locating.set(false);
     const place = await findPlace(input.value);
+    if (run !== this.locateRun) return;
     this.placeError.set(!place);
     this.locationError.set(null);
     if (place) {

@@ -1,6 +1,8 @@
 node_modules
 dist
-.slide-ng
+.slide-ng/*
+# drawings.persist writes these; commit them
+!.slide-ng/drawings/
 *.log
 # what slide-ng export and export-notes write by default
 *-export.*

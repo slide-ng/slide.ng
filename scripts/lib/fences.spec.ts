@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { extractFences as extract } from './fences.mjs';
+import { extractFences as extract, maskCode } from './fences.mjs';
 
 // The generator is plain JS, so the fence list is loosely typed here.
 const extractFences = (md: string, ctx?: object) =>
@@ -72,5 +72,79 @@ describe('the missing snippet warning', () => {
     expect(warn.mock.calls[0][0]).toMatch(/^\[slides\] slide 2 \(slides\.md:9\): /);
     warn.mockRestore();
     rmSync(root, { recursive: true });
+  });
+});
+
+describe('extractFences: the one reader of code regions', () => {
+  it('reads ~~~ fences, closed only by tildes', () => {
+    const { markdown, fences } = extractFences('a\n~~~ts\n{{ a }}\n```\n~~~\nb');
+    expect(fences).toEqual([{ ticks: 3, info: 'ts', code: '{{ a }}\n```' }]);
+    expect(markdown).toBe('a\n\nNGFENCE0X\n\nb');
+  });
+  it('does not close a fence with a shorter or other mark', () => {
+    expect(extractFences('````md\n```\n~~~\n````').fences[0].code).toBe('```\n~~~');
+  });
+  it('reads a fence in a blockquote and keeps the quote on the placeholder', () => {
+    const { markdown, fences } = extractFences(
+      '> [!NOTE]\n> Use:\n>\n> ```ts\n> const a = 1;\n> ```\n\nafter',
+    );
+    expect(fences).toEqual([{ ticks: 3, info: 'ts', code: 'const a = 1;' }]);
+    expect(markdown).toContain('>\n> NGFENCE0X\n>');
+    expect(markdown).toContain('after');
+  });
+  it('ends a quoted fence at the first line that leaves the quote', () => {
+    const { markdown, fences } = extractFences('> ```ts\n> a\nplain text');
+    expect(fences[0].code).toBe('a');
+    expect(markdown).toContain('plain text');
+  });
+  it('does not take a line that starts with an inline ``` span for a fence', () => {
+    const { markdown, fences } = extractFences('``` js ``` hello\n\ntext');
+    expect(fences).toEqual([]);
+    expect(markdown).toContain('text');
+  });
+  it('warns about a ::code-group that is never closed and keeps the text after it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { markdown, fences } = extractFences('::code-group\n```sh\na\n```\ntext');
+    expect(fences).toHaveLength(1);
+    expect(markdown).toContain('text');
+    expect(warn.mock.calls[0][0]).toContain('::code-group is never closed');
+    warn.mockRestore();
+  });
+});
+
+describe('maskCode', () => {
+  it('blanks fences of every kind and inline code, keeping every offset', () => {
+    const md = [
+      '```ts',
+      'a',
+      '```',
+      '~~~',
+      'b',
+      '~~~',
+      '  ```',
+      '  c',
+      '  ```',
+      '> ```',
+      '> d',
+      '> ```',
+      '````md',
+      '```',
+      'e',
+      '```',
+      '````',
+      'keep `x` keep',
+    ].join('\n');
+    const masked = maskCode(md);
+    expect(masked).toHaveLength(md.length);
+    expect(masked.split('\n').map((l: string) => l.trim())).toEqual([
+      ...Array(17).fill(''),
+      'keep     keep',
+    ]);
+  });
+  it('can leave inline code alone', () => {
+    expect(maskCode('a `b` c', { inline: false })).toBe('a `b` c');
+  });
+  it('treats an unclosed fence as code up to the end', () => {
+    expect(maskCode('x\n```\ny').trim()).toBe('x');
   });
 });

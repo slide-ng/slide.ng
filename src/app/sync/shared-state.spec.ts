@@ -1,4 +1,4 @@
-import { cleanDrawings, cleanShared, initialShared, mergeShared } from './shared-state';
+import { cleanDrawings, cleanShared, initialShared, isOlder, mergeShared } from './shared-state';
 
 describe('cleanShared', () => {
   it('keeps known keys with the right types', () => {
@@ -132,5 +132,85 @@ describe('cleanShared: the deck browser', () => {
     expect(cleanShared({ browser: null })).toEqual({ browser: null });
     expect(cleanShared({ browser: 'javascript:alert(1)' })).toEqual({});
     expect(cleanShared({ browser: 3 })).toEqual({});
+  });
+});
+
+describe('isOlder: moves made at the same moment', () => {
+  it('goes by time when the stamps are far apart or from one window', () => {
+    expect(isOlder({ time: 1000, id: 'b' }, { time: 2000, id: 'a' })).toBe(true);
+    expect(isOlder({ time: 2000, id: 'a' }, { time: 1000, id: 'b' })).toBe(false);
+    expect(isOlder({ time: 1001, id: 'a' }, { time: 1002, id: 'a' })).toBe(true);
+    expect(isOlder({ time: 1002, id: 'a' }, { time: 1002, id: 'a' })).toBe(false);
+  });
+
+  it('orders windows by id when the stamps are within the time a message needs, the same from both sides', () => {
+    const p = { time: 1000, id: 'p' };
+    const v = { time: 1005, id: 'v' };
+    expect(isOlder(p, v)).toBe(true);
+    expect(isOlder(v, p)).toBe(false);
+    const p2 = { time: 1005, id: 'p' };
+    const v2 = { time: 1000, id: 'v' };
+    expect(isOlder(p2, v2)).toBe(true);
+    expect(isOlder(v2, p2)).toBe(false);
+  });
+
+  it('keeps 0 older than any time, and a passed-on move after the move it passes on', () => {
+    expect(isOlder({ time: 0, id: 'z' }, { time: 5, id: 'a' })).toBe(true);
+    expect(isOlder({ time: 5, id: 'a' }, { time: 0, id: 'z' })).toBe(false);
+    const viewer = { time: 1000, id: 'z' };
+    const passed = { time: 1001, id: 'a', via: 'z' };
+    expect(isOlder(viewer, passed)).toBe(true);
+    expect(isOlder(passed, viewer)).toBe(false);
+  });
+});
+
+describe('the timer: two changes made at the same moment', () => {
+  const timer = (status: 'running' | 'stopped', changedAt: number, changedBy: string) => ({
+    status,
+    startedAt: 0,
+    pausedAt: 0,
+    changedAt,
+    changedBy,
+  });
+
+  it('keeps the change of the window with the higher id, whichever arrives', () => {
+    const run = { ...initialShared(), timer: timer('running', 1000, 'a') };
+    const stop = { ...initialShared(), timer: timer('stopped', 1004, 'b') };
+    expect(mergeShared(run, { timer: stop.timer }).timer.status).toBe('stopped');
+    expect(mergeShared(stop, { timer: run.timer }).timer.status).toBe('stopped');
+  });
+
+  it('takes the id of the window from a message', () => {
+    const t = { status: 'running', startedAt: 1, pausedAt: 0, changedAt: 5, changedBy: 'win-1' };
+    expect(cleanShared({ timer: t }).timer?.changedBy).toBe('win-1');
+    expect(cleanShared({ timer: { ...t, changedBy: 7 } }).timer?.changedBy).toBeUndefined();
+  });
+});
+
+describe('the deck browser address: two changes made at the same moment', () => {
+  it('takes the time of the change from a message, on our clock', () => {
+    const data = { browser: 'https://a.test/', browserAt: 1000, browserBy: 'w1', sentAt: 1000 };
+    expect(cleanShared(data, 1003)).toMatchObject({
+      browser: 'https://a.test/',
+      browserAt: 1003,
+      browserBy: 'w1',
+    });
+    expect(cleanShared({ browser: null }).browserAt).toBeUndefined();
+  });
+
+  it('keeps the newer address, the higher id when they are within a message of each other', () => {
+    const a = { ...initialShared(), browser: 'https://a.test/', browserAt: 1000, browserBy: 'a' };
+    const b = { browser: 'https://b.test/', browserAt: 1004, browserBy: 'b' };
+    expect(mergeShared(a, b).browser).toBe('https://b.test/');
+    expect(mergeShared({ ...initialShared(), ...b }, a).browser).toBe('https://b.test/');
+    expect(mergeShared(a, { ...b, browserAt: 9000 }).browser).toBe('https://b.test/');
+    expect(mergeShared({ ...initialShared(), ...b, browserAt: 9000 }, a).browser).toBe(
+      'https://b.test/',
+    );
+  });
+
+  it('takes an address that has no time (an older window)', () => {
+    const a = { ...initialShared(), browser: 'https://a.test/', browserAt: 1000, browserBy: 'a' };
+    expect(mergeShared(a, { browser: 'https://c.test/' }).browser).toBe('https://c.test/');
   });
 });

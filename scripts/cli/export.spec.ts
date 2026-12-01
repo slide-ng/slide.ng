@@ -28,4 +28,10 @@ describe('the base of an export from --dist', () => {
     expect(exportBase({ base: '/talk/' })).toBe('/talk/');
     expect(exportBase({})).toBe('/');
   });
+
+  it('tidies a --base given without a --dist, as build does', () => {
+    expect(exportBase({ base: 'talk' })).toBe('/talk/');
+    expect(exportBase({ base: '/talk' })).toBe('/talk/');
+    expect(() => exportBase({ base: '/a/../b' })).toThrow('--base must be a path');
+  });
 });

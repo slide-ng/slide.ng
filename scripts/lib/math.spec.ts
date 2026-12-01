@@ -111,3 +111,11 @@ describe('math row steps', () => {
     warn.mockRestore();
   });
 });
+
+describe('titleHtml: code in a title', () => {
+  it('does not read a $ in inline code as math', () => {
+    const html = titleHtml('Using `$HOME` and `$PATH`');
+    expect(html).toBe('Using <code>$HOME</code> and <code>$PATH</code>');
+    expect(titleHtml('Price is $5 or `$x`')).toBe('Price is $5 or <code>$x</code>');
+  });
+});

@@ -8,16 +8,16 @@ Flags take `--name value` or `--name=value`; a boolean flag also takes `--no-nam
 
 Starts the dev server: the deck at `http://localhost:4230`, the presenter at `/presenter`, live reload on every save.
 
-| flag                  | what it does                                                                                                                                                         |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--port`, `-p`        | port (default 4230, or the next free one when 4230 is taken; a port given here that is taken stops with a free one to try; a `PORT` environment variable is ignored) |
-| `--open`, `-o`        | open the browser                                                                                                                                                     |
-| `--remote[=password]` | listen on every address, for a phone or a second computer. Always with a password: the given one, `SLIDE_NG_PASSWORD`, or a random one that is printed.              |
-| `--bind`              | the address to listen on with `--remote` (default `0.0.0.0`)                                                                                                         |
-| `--log`               | `error`, `warn`, `info` (default) or `silent`                                                                                                                        |
-| `--force`, `-f`       | clear the Angular build cache first                                                                                                                                  |
-| `--theme`, `-t`       | use this theme (a name or a folder) instead of the headmatter's                                                                                                      |
-| `--lang`              | use this language (`tr`, `pt-BR`) instead of the headmatter's `lang`: interface, locale of dates and numbers, `<html lang>`; with `languages`, the first one         |
+| flag                  | what it does                                                                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port`, `-p`        | port (default 4230, or the next free one when 4230 is taken; a port given here that is taken stops with a free one to try; a `PORT` environment variable is ignored)                                            |
+| `--open`, `-o`        | open the browser                                                                                                                                                                                                |
+| `--remote[=password]` | listen on every address, for a phone or a second computer. Always with a password: the given one, `SLIDE_NG_PASSWORD`, or a random one that is printed. `--remote=false` (also `0`, `no`, `off`) leaves it off. |
+| `--bind`              | the address to listen on with `--remote` (default `0.0.0.0`)                                                                                                                                                    |
+| `--log`               | `error`, `warn`, `info` (default) or `silent`                                                                                                                                                                   |
+| `--force`, `-f`       | clear the Angular build cache first                                                                                                                                                                             |
+| `--theme`, `-t`       | use this theme (a name or a folder) instead of the headmatter's                                                                                                                                                 |
+| `--lang`              | use this language (`tr`, `pt-BR`) instead of the headmatter's `lang`: interface, locale of dates and numbers, `<html lang>`; with `languages`, the first one                                                    |
 
 With `--remote` the dev server prints the public slide show, the private one and the presenter for each network address; the
 private addresses carry the password (`http://192.168.1.5:4230/?password=...`, `.../presenter/1?password=...`). The page logs in
@@ -51,8 +51,8 @@ One deck runs one dev server: the server keeps its working copy of the app in th
 replace it under the first. So a second `slide-ng dev` on the same deck stops before it changes anything (whatever its `--port`) and
 names the running one. When the default port 4230 is taken by something else, the server takes the next free one and says so
 (`port 4230 is in use, so the dev server uses 4231`); a `--port` that is taken stops it, with a free port to try. Run two decks side
-by side from their own folders: the second one moves to the next port by itself.
-A server that was killed leaves `.slide-ng/dev.lock` behind; the next start sees that its process is gone and takes over.
+by side from their own folders (not inside the package's folder): the second one moves to the next port by itself.
+A server that was killed leaves `.slide-ng/dev.lock` behind; the next start sees that its process is gone, also when that process number belongs to another program now (Linux), and takes over. The children of a dev command that was killed with `kill -9` end by themselves within a second. `build` and `export` hold `.slide-ng/app-build.lock` and `app-export.lock` the same way: a second one of the same deck stops and names the first. Decks inside the package's own folder (examples, tests) share one app and so one dev server.
 The dev server keeps watching after an editor saves by renaming a new file over the old one (vim, JetBrains, `git checkout`), and a
 `src:` or theme folder that is deleted and made again is watched again.
 During the first build the port shows a "Building the slides" page, so the port is taken from the start (a second dev server
@@ -89,7 +89,7 @@ Makes a PDF (default), PNG files, a PPTX or a Markdown file. It builds the deck 
 With several entries (`slide-ng export a.md b.md`) each deck is built and exported in turn, to its own file named as for one deck;
 `--output`, `--dist` and `--url` name one place, so they are refused then, and so are two decks that would get the same file name.
 To export one deck of such a build, name its folder: `slide-ng export a.md --dist dist/a` serves it under the base it was built with (the
-`<base href>` of its `index.html`); a `--base` that differs from it is refused.
+`<base href>` of its `index.html`); a `--base` that differs from it is refused. A `--base` given without `--dist` is tidied as for `build`: `talk` and `/talk` mean `/talk/`.
 
 | flag                                                 | what it does                                                                               |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -114,7 +114,7 @@ To export one deck of such a build, name its folder: `slide-ng export a.md --dis
 from one slide to another (the table of contents, `[go](/5)`) are plain text, also a link to the slide it is on, and the tags for screen readers are gone (the
 language is kept). The command says so; leave it out unless the deck is too big to print in one go.
 
-The headmatter's `export:` block sets the same options (`withClicks`, `perSlide`, ...); the command line wins. `output`,
+The headmatter's `export:` block sets the same options (`withClicks`, `perSlide`, ...); the command line wins, and a flag that was not given leaves the deck's value. The `timeout`, `wait` and `waitUntil` of the block also apply to `build --download` and the Open Graph picture. `output`,
 `executablePath`, `--no-sandbox` and `--allow-local` are never read from a deck. As root or in a container, Chromium needs
 `--no-sandbox` (or `SLIDE_NG_NO_SANDBOX=1`).
 
@@ -156,7 +156,7 @@ Origin checks, and with `--remote` the password, sent as `Authorization: Bearer 
 
 ## skills install
 
-`slide-ng skills install [--dir <folder>] [--force]` copies the agent skill into the project (`.agents/skills/slide-ng` by default).
+`slide-ng skills install [--dir <folder>] [--force]` copies the agent skill into the project (`.agents/skills/slide-ng` by default). `--force` replaces an existing copy only after the new one is whole.
 See [AGENT-SKILL.md](AGENT-SKILL.md).
 
 ## Environment

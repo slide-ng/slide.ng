@@ -44,7 +44,7 @@ const meta = (attr, name, content) =>
 
 /** `%s - My talk` with the title put in. Without `%s` the template is used as it is. */
 export function applyTitleTemplate(template, title) {
-  return template ? String(template).replace(/%s/g, title) : title;
+  return template ? String(template).replace(/%s/g, () => title) : title;
 }
 
 /** The deck's title for the page: the headmatter `title`, put into `titleTemplate` when there is one. */
@@ -173,9 +173,15 @@ export function renderIndexHtml(template, parts, warn = () => {}) {
     ...parts.htmlAttrs,
     ...(lang ? { lang } : {}),
   };
-  let html = template.replace(/<html[^>]*>/i, `<html ${attributeText(attrs, warn).join(' ')}>`);
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(parts.title)}</title>`);
+  let html = template.replace(
+    /<html[^>]*>/i,
+    () => `<html ${attributeText(attrs, warn).join(' ')}>`,
+  );
+  html = html.replace(
+    /<title>[\s\S]*?<\/title>/i,
+    () => `<title>${escapeHtml(parts.title)}</title>`,
+  );
   // The template's own icon is dropped when the deck has one.
   if (parts.hasFavicon) html = html.replace(/\s*<link rel="icon"[^>]*>/i, '');
-  return html.replace(/<\/head>/i, `  ${parts.tags.join('\n  ')}\n</head>`);
+  return html.replace(/<\/head>/i, () => `  ${parts.tags.join('\n  ')}\n</head>`);
 }

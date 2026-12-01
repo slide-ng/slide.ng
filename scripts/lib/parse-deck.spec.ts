@@ -472,3 +472,16 @@ describe('parseDeck: allowOutsideRoot in the config file', () => {
     await expect(parseDeck(join(dir, 'slides.md'))).rejects.toThrow('allowOutsideRoot: true');
   });
 });
+
+describe('parseDeck: two parses at the same time', () => {
+  it('each reads its own config, not the one the other asked for', async () => {
+    const md = '# One\n';
+    const config = '/deck/slide-ng.config.yaml';
+    const [onDisk, whatIf] = await Promise.allSettled([
+      parseDeck('/deck/slides.md', { '/deck/slides.md': md }),
+      parseDeck('/deck/slides.md', { '/deck/slides.md': md, [config]: 'theme: ./nope\n' }),
+    ]);
+    expect(onDisk.status).toBe('fulfilled');
+    expect(whatIf.status).toBe('rejected');
+  });
+});

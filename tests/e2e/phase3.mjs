@@ -1,30 +1,42 @@
 // `npm run test:e2e` (fourth part): builds tests/e2e/phase3/slides.md (presenter, drawing, drag, camera ...)
 // and checks it in a real browser, one file per topic. `node tests/e2e/phase3.mjs sync` runs one topic.
-import { execSync } from 'node:child_process';
 import { launch, reporter, serve } from './browser.mjs';
-import { makeContext } from './helpers.mjs';
+import { buildDecks } from './deck.mjs';
+import { makeContext, topicsToRun } from './helpers.mjs';
 
-const ng = (out) => `node node_modules/@angular/cli/bin/ng.js build --output-path dist/${out}`;
-// The generated files are rebuilt for each deck and put back for the normal deck at the end.
-const build = (out, slides) =>
-  execSync(`node scripts/generate.mjs && ${ng(out)}`, {
-    stdio: 'inherit',
-    env: { ...process.env, SLIDES_FILE: slides },
-  });
-if (!process.env.SKIP_BUILD) {
-  try {
-    build('phase3', 'tests/e2e/phase3/slides.md');
-    // The second deck has its own size, zoom, hash routing and the four layer components (its own layers/ folder).
-    build('phase3-layout', 'tests/e2e/phase3/layout/slides.md');
-    // The third has pictures on most slides and `preloadImages: { ahead: 2 }`.
-    build('phase3-preload', 'tests/e2e/phase3/preload/slides.md');
-    // The fourth has every kind of click, for the presenter's click preview.
-    build('phase3-clicks', 'tests/e2e/phase3/clicks/slides.md');
-  } finally {
-    execSync('node scripts/generate.mjs', { stdio: 'ignore' });
-  }
-}
-const { server, port } = await serve('dist/phase3/browser');
+const topics = topicsToRun([
+  'sync',
+  'sync-mode',
+  'presenter',
+  'panes',
+  'laser',
+  'drawing',
+  'camera',
+  'settings',
+  'drag',
+  'progress',
+  'overview',
+  'layout',
+  'preload',
+  'click-preview',
+]);
+// The decks are built one after the other; the generated files of the normal deck are put back at the end.
+// The second has its own size, zoom, hash routing and the four layer components (its own layers/ folder), the third has
+// pictures on most slides and `preloadImages: { ahead: 2 }`, the fourth has every kind of click (the click preview).
+await buildDecks([
+  ['phase3', 'tests/e2e/phase3/slides.md'],
+  ['phase3-layout', 'tests/e2e/phase3/layout/slides.md'],
+  ['phase3-preload', 'tests/e2e/phase3/preload/slides.md'],
+  ['phase3-clicks', 'tests/e2e/phase3/clicks/slides.md'],
+]);
+// The deck says `download: true`, so the page asks for the PDF it offers (slides-export.pdf) and finds out there is none
+// next to it (settings.mjs). The answer is no PDF but not a 404, which the browser would write to the console.
+const { server, port } = await serve('dist/phase3/browser', (req, res) => {
+  if (req.url.split('?')[0] !== '/slides-export.pdf') return false;
+  res.setHeader('content-type', 'text/plain');
+  res.end('no pdf');
+  return true;
+});
 const layoutServer = await serve('dist/phase3-layout/browser');
 const preloadServer = await serve('dist/phase3-preload/browser');
 const clicksServer = await serve('dist/phase3-clicks/browser');
@@ -45,31 +57,8 @@ const preloadCtx = makeContext(`http://localhost:${preloadServer.port}`, browser
 const clicksCtx = makeContext(`http://localhost:${clicksServer.port}`, browser, t);
 const contexts = { layout: layoutCtx, preload: preloadCtx, 'click-preview': clicksCtx };
 
-const only = process.argv[2];
-for (const topic of [
-  'sync',
-  'sync-mode',
-  'presenter',
-  'panes',
-  'laser',
-  'drawing',
-  'camera',
-  'settings',
-  'drag',
-  'progress',
-  'overview',
-  'layout',
-  'preload',
-  'click-preview',
-]) {
-  if (only && only !== topic) continue;
-  let run;
-  try {
-    run = (await import(`./phase3/${topic}.mjs`)).run;
-  } catch (e) {
-    if (e.code === 'ERR_MODULE_NOT_FOUND') continue;
-    throw e;
-  }
+for (const topic of topics) {
+  const { run } = await import(`./phase3/${topic}.mjs`);
   console.log(`\n== ${topic}`);
   await run(contexts[topic] ?? ctx);
 }

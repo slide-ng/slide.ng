@@ -47,11 +47,12 @@ export function checkClaimable(dir, cwd = process.cwd()) {
   }
 }
 
-/** Makes `dir` ready for a fresh build: checked, emptied (marker only), created. */
+/** Makes `dir` ready for a fresh build: checked, emptied (marker only), created and marked before anything goes in. */
 export function claimDirectory(dir, cwd = process.cwd()) {
   checkClaimable(dir, cwd);
   if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+  markDirectory(dir);
 }
 
 /** Writes the marker, so the next build may empty this folder. */

@@ -126,21 +126,22 @@ export function readManifest(dir) {
       classProp: l.classProp === undefined ? undefined : Boolean(l.classProp),
     };
   };
+  const top = object(data, 'theme.json');
   const layouts = Object.fromEntries(
-    Object.entries(object(data.layouts, 'layouts')).map(([name, l]) => [name, layout(name, l)]),
+    Object.entries(object(top.layouts, 'layouts')).map(([name, l]) => [name, layout(name, l)]),
   );
-  if (data.name !== undefined && typeof data.name !== 'string') wrong.push('"name" should be text');
-  const unknown = Object.keys(object(data)).filter(
+  if (top.name !== undefined && typeof top.name !== 'string') wrong.push('"name" should be text');
+  const unknown = Object.keys(top).filter(
     (k) => !['name', 'headmatter', 'layouts', '$schema'].includes(k),
   );
   if (unknown.length)
     warnOnce(
       `[slides] ${file}: ${unknown.map((k) => `"${k}"`).join(', ')} is not read (settings such as colorSchema and fonts go under "headmatter")`,
     );
-  const headmatter = object(data.headmatter, 'headmatter');
+  const headmatter = object(top.headmatter, 'headmatter');
   if (wrong.length) warnOnce(`[slides] ${file}: ${wrong.join('; ')}; ignored`);
   return {
-    name: typeof data.name === 'string' ? data.name : undefined,
+    name: typeof top.name === 'string' ? top.name : undefined,
     headmatter,
     layouts,
   };

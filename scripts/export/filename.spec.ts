@@ -75,6 +75,11 @@ describe('downloadTarget', () => {
     );
     expect(downloadTarget({ download: 'my.pdf' }, 's.md')).toBe('my.pdf');
   });
+  it('ignores a file name that would leave the build folder', () => {
+    for (const name of ['...pdf', '..pdf', '.pdf', 'a..pdf', 'a..b.pdf'])
+      expect(downloadTarget({ download: name }, 's.md')).toBeNull();
+    expect(downloadTarget({ download: 'my.talk-1.pdf' }, 's.md')).toBe('my.talk-1.pdf');
+  });
   it('ignores everything else, including script addresses', () => {
     expect(downloadTarget({ download: 'javascript:alert(1)' }, 's.md')).toBeNull();
     expect(downloadTarget({ download: false }, 's.md')).toBeNull();

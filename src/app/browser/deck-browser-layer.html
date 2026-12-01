@@ -149,7 +149,8 @@
             [attr.aria-label]="'browser.address' | t"
             [placeholder]="'browser.searchHint' | t"
             [value]="browser.active()?.url ?? ''"
-            (focus)="address.select()"
+            (input)="edited = true"
+            (focus)="address.select(); edited = false"
           />
           <span
             id="deck-browser-beta"
@@ -409,7 +410,7 @@
         </nav>
       }
       <div #view class="relative flex-1 min-h-0 bg-white">
-        @for (tab of frameTabs(); track tab.id + ':' + tab.rev) {
+        @for (tab of frameTabs(); track tab.id + ':' + tab.rev + ':' + tab.nav) {
           @if (tab.src && tab.framable !== false) {
             <iframe
               class="deck-browser-frame absolute inset-0 w-full h-full border-0"
@@ -417,6 +418,7 @@
               [src]="safe(tab)"
               [title]="tab.name"
               [attr.data-tab]="tab.id"
+              [attr.data-nav]="tab.nav"
               allow="
                 fullscreen;
                 clipboard-read;
@@ -746,7 +748,8 @@
               enterkeyhint="search"
               [attr.aria-label]="'browser.searchHint' | t"
               [placeholder]="'browser.searchHint' | t"
-              (focus)="searchFocused.set(true)"
+              (input)="edited = true"
+              (focus)="searchFocused.set(true); edited = false"
               (blur)="searchFocused.set(false)"
               (keydown.escape)="$event.stopPropagation(); search.blur()"
             />

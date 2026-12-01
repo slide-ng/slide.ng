@@ -6,57 +6,131 @@ import { relative } from 'node:path';
 import { SNIPPET_LINE, resolveSnippet } from './code/snippet.mjs';
 import { OutsideRootError } from './outside-root.mjs';
 
-// A fence may be indented, as inside a list item; its lines lose that indent and the placeholder keeps it.
-const OPEN = /^([ \t]*)(`{3,})(.*)$/;
-const CLOSE = /^[ \t]*(`{3,})[ \t]*$/;
+// A fence is 3 or more backticks or tildes. It may be indented (inside a list item) or quoted (`> `, an alert), and ends at
+// a line of the same mark that is at least as long; one that is never closed runs to the end, as in markdown. The info
+// string of a backtick fence has no backtick, so a line that starts with an inline ``` span is text.
+const OPEN = /^((?:[ \t]*>[ \t]?)*)([ \t]*)(`{3,}|~{3,})(.*)$/;
+const CLOSE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
+const QUOTE = /^[ \t]*>[ \t]?/;
 const GROUP_OPEN = /^:{2,}code-group[ \t]*$/;
 const GROUP_CLOSE = /^:{2,}[ \t]*$/;
+
+/**
+ * The lines cut into blocks: `{ lines }` for text, and for a fence `{ fence: true, quote, indent, mark, ticks, info, raw, body }`
+ * (`raw` are its lines as written, `body` the code without the quote and the indent). This is the one reader of "is this code?":
+ * every scanner of markdown goes through it.
+ */
+export function readBlocks(lines) {
+  const blocks = [];
+  let text = null;
+  let open = null;
+  for (const raw of lines) {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+    if (open) {
+      let rest = line;
+      for (let i = 0; i < open.depth && rest !== null; i++)
+        rest = QUOTE.test(rest) ? rest.replace(QUOTE, '') : null;
+      if (rest !== null) {
+        open.raw.push(raw);
+        const close = CLOSE.exec(rest);
+        if (close && close[1][0] === open.mark && close[1].length >= open.ticks) {
+          blocks.push(open);
+          open = null;
+        } else
+          open.body.push(
+            rest.startsWith(open.indent) ? rest.slice(open.indent.length) : rest.trimStart(),
+          );
+        continue;
+      }
+      blocks.push(open); // a line that leaves the quote ends the fence
+      open = null;
+    }
+    const m = OPEN.exec(line);
+    if (m && !(m[3][0] === '`' && m[4].includes('`'))) {
+      const [, quote, indent, ticks, info] = m;
+      text = null;
+      open = {
+        fence: true,
+        quote,
+        indent,
+        depth: quote.split('>').length - 1,
+        mark: ticks[0],
+        ticks: ticks.length,
+        info: info.trim(),
+        raw: [raw],
+        body: [],
+      };
+      continue;
+    }
+    if (!text) blocks.push((text = { lines: [] }));
+    text.lines.push(raw);
+  }
+  if (open) blocks.push(open);
+  return blocks;
+}
+
+/** The markdown with fences and inline code blanked (every offset and line stays), for scanners that look for markup. */
+export function maskCode(markdown, { inline = true } = {}) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ');
+  return readBlocks(markdown.split('\n'))
+    .map((b) => {
+      const text = (b.fence ? b.raw : b.lines).join('\n');
+      if (b.fence) return blank(text);
+      return inline ? text.replace(/(`+)(?!`)[^\n]+?\1/g, blank) : text;
+    })
+    .join('\n');
+}
 
 // ctx: { file, root } say where `<<<` paths start from.
 export function extractFences(markdown, ctx = {}) {
   const fences = [];
   const out = [];
-  let open = null; // the fence being read: { ticks, info, lines, indent }
   let group = null; // the code group being read: its fences so far
+  let lost = []; // text between the fences of the group, put back if the group is never closed
 
-  const finish = (fence, indent = '') => {
+  // A fence in a quote is set aside as a quoted line, with quoted empty lines around it, so the quote goes on.
+  const finish = (fence, prefix = '', quote = '') => {
     if (group) group.push(fence);
-    else out.push(`\n${indent}NGFENCE${fences.push(fence) - 1}X\n`);
+    else {
+      const edge = quote.trimEnd();
+      out.push(`${edge}\n${prefix}NGFENCE${fences.push(fence) - 1}X\n${edge}`);
+    }
   };
-  const outdent = (line, indent) =>
-    line.startsWith(indent) ? line.slice(indent.length) : line.trimStart();
 
-  for (const line of markdown.replace(/\r/g, '').split('\n')) {
-    if (open) {
-      const close = CLOSE.exec(line);
-      if (close && close[1].length >= open.ticks) {
-        finish({ ticks: open.ticks, info: open.info, code: open.lines.join('\n') }, open.indent);
-        open = null;
-      } else open.lines.push(outdent(line, open.indent));
-    } else if (OPEN.test(line)) {
-      const [, indent, ticks, info] = OPEN.exec(line);
-      open = { ticks: ticks.length, info: info.trim(), lines: [], indent };
-    } else if (SNIPPET_LINE.test(line)) {
-      const snippet = resolveSafe(line, ctx);
-      if (snippet)
-        finish({
-          ticks: 3,
-          info: `${snippet.lang} ${snippet.meta}`.trim(),
-          code: snippet.code,
-          file: snippet.path,
-          partial: snippet.partial,
-        });
-    } else if (!group && GROUP_OPEN.test(line)) {
-      group = [];
-    } else if (group && GROUP_CLOSE.test(line)) {
-      out.push(`\nNGFENCE${fences.push({ group }) - 1}X\n`);
-      group = null;
-    } else if (!group) out.push(line); // text between the fences of a group is dropped
+  for (const block of readBlocks(markdown.replace(/\r/g, '').split('\n'))) {
+    if (block.fence) {
+      finish(
+        { ticks: block.ticks, info: block.info, code: block.body.join('\n') },
+        block.quote + block.indent,
+        block.quote,
+      );
+      continue;
+    }
+    for (const line of block.lines) {
+      if (SNIPPET_LINE.test(line)) {
+        const snippet = resolveSafe(line, ctx);
+        if (snippet)
+          finish({
+            ticks: 3,
+            info: `${snippet.lang} ${snippet.meta}`.trim(),
+            code: snippet.code,
+            file: snippet.path,
+            partial: snippet.partial,
+          });
+      } else if (!group && GROUP_OPEN.test(line)) {
+        group = [];
+      } else if (group && GROUP_CLOSE.test(line)) {
+        out.push(`\nNGFENCE${fences.push({ group }) - 1}X\n`);
+        group = null;
+        lost = [];
+      } else if (!group) out.push(line);
+      else if (line.trim()) lost.push(line); // text between the fences of a group is dropped
+    }
   }
-  // An unclosed fence or group keeps what was read, as markdown does.
-  if (open)
-    finish({ ticks: open.ticks, info: open.info, code: open.lines.join('\n') }, open.indent);
-  if (group) out.push(`\nNGFENCE${fences.push({ group }) - 1}X\n`);
+  if (group) {
+    console.warn(`[slides] ${slideWhere(ctx, '::code-group')}::code-group is never closed`);
+    out.push(`\nNGFENCE${fences.push({ group }) - 1}X\n`, ...lost);
+  }
   return { markdown: out.join('\n'), fences };
 }
 

@@ -25,13 +25,15 @@ import { pwaEnabled, writePwa } from '../build/pwa.mjs';
 import { launchBrowser } from '../export/browser.mjs';
 import { exportSlides } from '../export/index.mjs';
 import { downloadTarget } from '../export/filename.mjs';
-import { EXPORT_FLAGS, resolveExportOptions } from '../export/options.mjs';
+import { EXPORT_FLAGS, exportTimings, resolveExportOptions } from '../export/options.mjs';
 import { serveDirectory } from '../export/static-server.mjs';
 import { parseDeck } from '../lib/parse-deck.mjs';
 import { applyLangFlag, applyThemeFlag, parseFlags } from './flags.mjs';
 import { MARKER, checkClaimable, markDirectory, publishDirectory } from './safe-dir.mjs';
 import { checkToolDir, removeInside } from '../lib/tool-dir.mjs';
 import { buildTargets, checkEntriesExist, deckEntries } from './entries.mjs';
+import { lockDirFor } from './app-root.mjs';
+import { takeWorkLock } from './dev-lock.mjs';
 import { buildDeck } from './runtime.mjs';
 
 export const BUILD_FLAGS = {
@@ -132,6 +134,7 @@ async function buildOne({ entry, out, base, flags, offline, routerMode, several 
     SLIDE_NG_OFFLINE: offline ? '1' : '0',
     SLIDE_NG_ROUTER_MODE: routerMode ?? '',
   };
+  const release = takeWorkLock(lockDirFor(entry), 'app-build', 'a build');
   try {
     const dist = buildDeck({ entry, workDir, base, env });
     // A host with `script-src 'self'` runs them too (docs/HOSTING.md). A folder opened from disk has no such header.
@@ -145,6 +148,7 @@ async function buildOne({ entry, out, base, flags, offline, routerMode, several 
     );
   } finally {
     removeInside(workDir, root); // the folder this command made itself
+    release();
   }
 }
 
@@ -173,7 +177,7 @@ async function afterBuild({ dist, deck, entry, root, base, workDir, download, fl
       makePicture: async (dir) => {
         const options = resolveExportOptions(
           { ...exportOptions, format: 'png', range: '1', scale: 1.5 },
-          {},
+          exportTimings(head),
         );
         await exportSlides({
           deck,

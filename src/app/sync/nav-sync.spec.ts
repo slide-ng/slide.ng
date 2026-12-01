@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Nav } from '../lib/nav';
 import { firstMoveTime, isLocalPage, startNavSync } from './nav-sync';
+import { SyncState } from './sync-state';
 import { SYNC_TRANSPORTS, SyncTransport } from './transport';
 
 describe('isLocalPage', () => {
@@ -89,7 +90,7 @@ describe('startNavSync (a viewer)', () => {
     expect(move('b', 4, 0, now)).toBe(4); // at slide 1: a viewer that opens later joins the presenter
     nav.jump(3, 0); // a window at /3 (reloaded there after the presenter that moved was closed)
     expect(move('c', 5, 0, now)).toBe(3); // C opened at slide 5 and never moved: not a move
-    expect(move('c', 2, now + 10, now + 10)).toBe(2); // C moves: followed
+    expect(move('c', 2, now + 1010, now + 10)).toBe(2); // C moves a second after our own move: followed
   });
 
   it('takes the newest of two answers to its hello that come before it looks, in either order', () => {
@@ -136,6 +137,18 @@ describe("startNavSync (MCP's goto_slide)", () => {
       }
     });
   }
+
+  it('follows the next move of a window whose move it passed on, whatever the order of the ids', () => {
+    for (const side of ['before', 'after']) {
+      TestBed.resetTestingModule();
+      const { move } = viewer(true);
+      const own = TestBed.inject(SyncState).id;
+      const id = side === 'before' ? `!${own}` : `${own}~`;
+      const now = Date.now();
+      move(id, 4, now, now, true, 'viewer'); // the presenter passes it on, with a move of its own
+      expect(move(id, 2, now + 1, now + 1, true, 'viewer')).toBe(2);
+    }
+  });
 
   it('a viewer that takes the move as it came tells the dev server it landed, on the hub-only channel', () => {
     const { move, sent } = viewer();

@@ -123,11 +123,13 @@ export class Nav {
     if (this.no() > 1) this.go(this.no() - 1, lastClicks ? CLICKS_MAX : 0);
   }
 
-  /** Go to slide `no` at click `clicks` (the slide clamps it to its own range). */
-  go(no: number, clicks = 0, replace = false) {
+  /** Go to slide `no` at click `clicks` (the slide clamps it to its own range). The slide on screen keeps its click unless one is given. */
+  go(no: number, clicks?: number, replace = false) {
     const slide = SLIDES[no - 1];
+    const same = no === this.no() && !this.notFound();
+    if (same && clicks !== undefined) this.ctx()?.setCurrent(clicks);
     return this.router.navigate([this.base, slide?.routeAlias ?? no], {
-      queryParams: { clicks: clicksQuery(clicks) },
+      queryParams: { clicks: clicksQuery(same ? this.clicks() : (clicks ?? 0)) },
       replaceUrl: replace,
     });
   }

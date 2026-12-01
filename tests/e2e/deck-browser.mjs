@@ -106,8 +106,8 @@ t.ok(
 );
 
 const group = await ctx.windowGroup();
-const deck = await group.newPage();
-const presenter = await group.newPage();
+const deck = ctx.track(await group.newPage());
+const presenter = ctx.track(await group.newPage());
 await deck.goto(`http://localhost:${port}/1`);
 await presenter.goto(`http://localhost:${port}/presenter/1`);
 await deck.waitForSelector('#hud', { state: 'attached' });

@@ -1,5 +1,5 @@
 // The bottom-left bar, the overview, the right-click menu, dark mode, the info dialog and the settings menu.
-export async function run({ t, open, press, pathOf, style, base, browser, problems }) {
+export async function run({ t, open, press, pathOf, style, base, browser, newPage, track }) {
   let page = await open('/1');
 
   // ---- navigation bar ---------------------------------------------------------------
@@ -88,7 +88,7 @@ export async function run({ t, open, press, pathOf, style, base, browser, proble
   await noFull.addInitScript(() =>
     Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }),
   );
-  const framed = await noFull.newPage();
+  const framed = track(await noFull.newPage());
   await framed.goto(`${base}/1`);
   await framed.locator('#nav-next').waitFor({ state: 'attached' });
   await framed.keyboard.press('f');
@@ -328,8 +328,7 @@ export async function run({ t, open, press, pathOf, style, base, browser, proble
   await page.close();
 
   // ---- dark follows a colour scheme chosen by the deck ----------------------------------
-  const sys = await browser.newPage({ colorScheme: 'dark' });
-  sys.on('pageerror', (e) => problems.push(String(e)));
+  const sys = await newPage({ colorScheme: 'dark' });
   await sys.goto(base + '/3');
   await sys.waitForFunction(() => /clicks/.test(document.querySelector('#hud')?.innerText ?? ''));
   await sys.waitForTimeout(200);

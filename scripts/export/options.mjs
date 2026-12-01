@@ -48,12 +48,23 @@ function check(name, ok, message) {
   if (!ok) throw new Error(`export: ${message}`);
 }
 
+/** Only the waiting times of a deck's `export:` block, as a headmatter: what a picture made at build time takes from it. */
+export function exportTimings(headmatter = {}) {
+  const { timeout, wait, waitUntil } = headmatter.export ?? {};
+  return { export: { timeout, wait, waitUntil } };
+}
+
 /** `flags` are the parsed command line (kebab-case keys), `headmatter` the deck's headmatter. */
 export function resolveExportOptions(flags, headmatter = {}) {
   const fromDeck = Object.fromEntries(
     Object.entries(headmatter.export ?? {}).filter(([k]) => FROM_HEADMATTER.includes(k)),
   );
-  const fromCli = Object.fromEntries(Object.entries(flags).map(([k, v]) => [camel(k), v]));
+  // A flag that was not given (undefined) leaves the deck's value alone.
+  const fromCli = Object.fromEntries(
+    Object.entries(flags)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [camel(k), v]),
+  );
   const o = { ...fromDeck, ...fromCli };
 
   const format = o.format ?? 'pdf';

@@ -45,22 +45,24 @@ export function parseManifest(text) {
   return manifest;
 }
 
-const tableOf = (manifest) =>
-  [
-    '| file of the skill | derived from |',
-    '| --- | --- |',
-    ...Object.entries(manifest.files).map(
-      ([file, entry]) =>
-        `| \`${file}\` | ${Object.keys(entry.sources)
-          .map((s) => `\`${s}\``)
-          .join(', ')} |`,
-    ),
-  ].join('\n');
+// Written the way Prettier lays it out (padded table, blank lines around blocks), so the file passes `npm run format:check`.
+function tableOf(manifest) {
+  const rows = Object.entries(manifest.files).map(([file, entry]) => [
+    `\`${file}\``,
+    Object.keys(entry.sources)
+      .map((s) => `\`${s}\``)
+      .join(', '),
+  ]);
+  const head = ['file of the skill', 'derived from'];
+  const width = [0, 1].map((i) => Math.max(head[i].length, ...rows.map((row) => row[i].length)));
+  const line = (cells) => `| ${cells.map((cell, i) => cell.padEnd(width[i])).join(' | ')} |`;
+  return [line(head), line(width.map((w) => '-'.repeat(w))), ...rows.map(line)].join('\n');
+}
 
 /** GENERATION.md with the manifest (and the table made from it) written back. */
 export function renderManifest(text, manifest) {
-  const json = `${BEGIN}\n\`\`\`json\n${JSON.stringify(manifest, null, 2)}\n\`\`\`\n${END}`;
-  const table = `${TABLE_BEGIN}\n${tableOf(manifest)}\n${TABLE_END}`;
+  const json = `${BEGIN}\n\n\`\`\`json\n${JSON.stringify(manifest, null, 2)}\n\`\`\`\n\n${END}`;
+  const table = `${TABLE_BEGIN}\n\n${tableOf(manifest)}\n\n${TABLE_END}`;
   const swap = (source, begin, end, replacement) => {
     const a = source.indexOf(begin);
     const b = source.indexOf(end);
@@ -106,6 +108,8 @@ export function checkDrift(root) {
       }
       if (hashFile(root, source) !== entry.sources[source]) changed.push(source);
     }
+    if (!changed.length && hashSources(root, sources) !== entry.hash)
+      changed.push('the recorded hash');
     if (changed.length) stale.push({ file: `${SKILL_DIR}/${file}`, changed });
   }
   return { stale, problems };

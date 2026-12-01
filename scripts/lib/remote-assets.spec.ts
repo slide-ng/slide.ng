@@ -103,6 +103,32 @@ describe('bundleRemoteAssets', () => {
     expect(slides[0].frontmatter.image).toBe(`remote-assets/${file}`);
     expect(warnings).toEqual([]);
   });
+  it('leaves an address in a code sample as written, and does not download it', async () => {
+    const folder = join(mkdtempSync(join(tmpdir(), 'slide-ng-remote-')), 'remote-assets');
+    const fetched: string[] = [];
+    const record = async (url: string) => {
+      fetched.push(url);
+      return fakeFetch(url);
+    };
+    const slides = [
+      {
+        content:
+          '```md\n![logo](https://x.test/ok.png)\n```\n\nwrite `![a](https://x.test/ok.png)` and\n\n![shown](https://x.test/ok.png)\n\n```md\n![only](https://x.test/other.png)\n```',
+        frontmatter: {},
+        note: 'try `![n](https://x.test/ok.png)`',
+      },
+    ];
+    const count = await bundleRemoteAssets(slides, folder, () => {}, record as never);
+    const [file] = readdirSync(folder);
+    expect(count).toBe(1);
+    expect(fetched.filter((u) => u.endsWith('other.png'))).toEqual([]);
+    expect(slides[0].content).toBe(
+      '```md\n![logo](https://x.test/ok.png)\n```\n\nwrite `![a](https://x.test/ok.png)` and\n\n' +
+        `![shown](remote-assets/${file})\n\n` +
+        '```md\n![only](https://x.test/other.png)\n```',
+    );
+    expect(slides[0].note).toBe('try `![n](https://x.test/ok.png)`');
+  });
   it('downloads a picture named only in the frontmatter', async () => {
     const folder = join(mkdtempSync(join(tmpdir(), 'slide-ng-remote-')), 'remote-assets');
     const slides = [
