@@ -1321,7 +1321,7 @@ presses a button, and a touch on the slide hides it again. On a screen taller th
   Enter or a double click edits it, and how the save ended ("Saved.", "Not saved.") is said in a polite live region.
   Escape in the settings menu (also in its number fields) closes it and gives the focus back to its button, as in the sync menu.
   The bar's pen button says whether the drawing toolbar is open (`aria-expanded`), and Escape on the toolbar gives it the focus back.
-- **Right-click menu by keyboard**: Shift+F10 or the menu key opens it, with the focus on its first item. The arrow keys, Home, End and
+- **Right-click menu by keyboard**: Shift+F10 or the menu key opens it below the focused element on the deck or presenter page, with the focus on its first item. The arrow keys, Home, End and
   Tab move between the items, Enter or Space runs one, and Escape closes the menu and gives the focus back to where it was. While the
   menu is open the deck's keys (arrows, `o`, `g`, ...) do nothing, also when it was opened with the mouse.
 - **"Go to" box**: a slide number may be typed with Arabic-Indic or Persian digits (`٣`, `۳`); each option reads "N title".
