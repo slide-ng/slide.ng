@@ -9,6 +9,7 @@ import { Fullscreen } from './fullscreen';
 import { Nav } from './nav';
 import { PresenterPrefs } from '../presenter/prefs';
 import { findShortcut, resolveShortcuts } from './shortcuts';
+import { contextMenuEnabled } from './switches';
 import { Ui } from './ui-state';
 import { typedJustNow } from '../dev/side-editor-state';
 
@@ -60,6 +61,16 @@ export function keyHandler(nav: Nav, ui: Ui): (e: KeyboardEvent) => void {
     }
     if (browser.customiseOpen()) {
       if (e.key === 'Escape') browser.customiseOpen.set(false);
+      return;
+    }
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      if (e.defaultPrevented || browser.open() || !contextMenuEnabled()) return;
+      e.preventDefault();
+      const anchor =
+        e.target instanceof HTMLElement && e.target !== document.body
+          ? e.target.getBoundingClientRect()
+          : null;
+      ui.contextMenu.set({ x: anchor?.left ?? 0, y: anchor?.bottom ?? 0 });
       return;
     }
     if (pressesControl(e)) return;
