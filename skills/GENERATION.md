@@ -130,53 +130,53 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
         "README.md": "d0082db0ba43f2594254dc328a059074005d71b871f95b01e5cb39139865f028",
         "bin/slide-ng.mjs": "e72012079663e45499293dee04e66e5f18e3d886583d9e54d4c2240116c0b8d8",
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "5ea792abaf8e30d1a93bebd2b63833bfff8b808387e35dd239947ab745dc67d5"
+      "hash": "7b81d3e9636b60a1a97e563daf00a4c6c46812f4442b1347b6bc69a20ce0d1e9"
     },
     "references/animation-click-lists.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/animation-click-marker.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/animation-clicks.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/animation-drawing.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/animation-marks.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/animation-motion.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/animation-transitions.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/build-og-image.md": {
       "sources": {
@@ -187,9 +187,9 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
     "references/build-pdf-download.md": {
       "sources": {
         "docs/HOSTING.md": "62ed415b70e8dec149a4ba7e9f46fe9b0dbed26a13b78b3cf1c94b9f2bbfd787",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "687dbc4dbccf6c9887f01060c5ce802c7937488b5861ba8762568fdf8afaa60a"
+      "hash": "d79df6350d88de85b30135a9461af6a63a14a19cae0db27aeea85ca983f6f602"
     },
     "references/build-remote-assets.md": {
       "sources": {
@@ -200,9 +200,9 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
     "references/build-seo-meta.md": {
       "sources": {
         "docs/HOSTING.md": "62ed415b70e8dec149a4ba7e9f46fe9b0dbed26a13b78b3cf1c94b9f2bbfd787",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "687dbc4dbccf6c9887f01060c5ce802c7937488b5861ba8762568fdf8afaa60a"
+      "hash": "d79df6350d88de85b30135a9461af6a63a14a19cae0db27aeea85ca983f6f602"
     },
     "references/build-spa.md": {
       "sources": {
@@ -213,80 +213,80 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
     },
     "references/code-groups.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/code-highlighting.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/code-import-snippet.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/code-line-highlighting.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/code-line-numbers.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/code-magic-move.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/code-max-height.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/code-monaco-run.md": {
       "sources": {
         "docs/SETUP.md": "dd9fd86d2670a0f4b52a0c65f4e7833264ee2f638c4b4b83def407d1ce6e69b5",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "b8def44067946a5d3ba011f74c9ed729b543c07036ba0927917d399263dd0b83"
+      "hash": "d7dd6c0dc6f3e39991591e640c27f70e70ad0ccb73de02cb0346225c3d7ae15b"
     },
     "references/code-monaco-write.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/code-monaco.md": {
       "sources": {
         "docs/SETUP.md": "dd9fd86d2670a0f4b52a0c65f4e7833264ee2f638c4b4b83def407d1ce6e69b5",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "b8def44067946a5d3ba011f74c9ed729b543c07036ba0927917d399263dd0b83"
+      "hash": "d7dd6c0dc6f3e39991591e640c27f70e70ad0ccb73de02cb0346225c3d7ae15b"
     },
     "references/code-twoslash.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/core-angular-syntax.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/core-cli.md": {
       "sources": {
@@ -299,120 +299,120 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
     "references/core-components.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/core-custom-components.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb",
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d",
         "docs/THEMES.md": "2afc5a55b0f5207ce5c6e4b26563385968b07ef16dee8542e0d4b2a1d4612888",
         "docs/WRITING-A-THEME.md": "ff7a69112276b9619eb5a860e3da7d1e0cd4b30339a770e591a336d74e39d716"
       },
-      "hash": "7b1bddb0cd1964485b5df3e241ca8150e45b156281cac5794b11f947f11db6f9"
+      "hash": "0a0029e9839b37cd68781b898fa3ad969ea31de0a2533a8bbd57cff58407dca8"
     },
     "references/core-fonts.md": {
       "sources": {
         "docs/HOSTING.md": "62ed415b70e8dec149a4ba7e9f46fe9b0dbed26a13b78b3cf1c94b9f2bbfd787",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb",
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d",
         "docs/THEMES.md": "2afc5a55b0f5207ce5c6e4b26563385968b07ef16dee8542e0d4b2a1d4612888"
       },
-      "hash": "fe500feeb6bd3ae0990cccc32b7d2c1ee2286cb99c08d934067a92a0f31d82db"
+      "hash": "e03635350d4e154586a0d07a7e8f4692b7146bfce3b53e7d3f6f4e50a5f72f29"
     },
     "references/core-frontmatter.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/core-headmatter.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/core-icons.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/core-import-slides.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/core-injection.md": {
       "sources": {
         "docs/ARCHITECTURE.md": "af013c22a32b6c8429f65cd9ecdb54814a77c9e3221cd139e6f4fdb69e66b5cf",
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "c303948b16676188e4986af7b229f61564f36a48c4de44f5971e2bdab7893dac"
+      "hash": "e4e9b003f6c990a27dc9c2a1a314ac1a758c8215dcea5bc2c5b9110f2b42a9b8"
     },
     "references/core-markdown-extras.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/core-slidev-differences.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/core-styling.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/core-syntax.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/core-ui-shortcuts.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
         "docs/SETUP.md": "dd9fd86d2670a0f4b52a0c65f4e7833264ee2f638c4b4b83def407d1ce6e69b5",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "465bde9e380d89c22a8c2f0579f2da1bb09582b69700192cfe870644cfa58fe4"
+      "hash": "14166bb0d0ba171278ce542374130262642b3aa82deb7f5b947c80acf263c2b3"
     },
     "references/diagram-latex.md": {
       "sources": {
         "docs/SETUP.md": "dd9fd86d2670a0f4b52a0c65f4e7833264ee2f638c4b4b83def407d1ce6e69b5",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "b8def44067946a5d3ba011f74c9ed729b543c07036ba0927917d399263dd0b83"
+      "hash": "d7dd6c0dc6f3e39991591e640c27f70e70ad0ccb73de02cb0346225c3d7ae15b"
     },
     "references/diagram-mermaid.md": {
       "sources": {
         "docs/SETUP.md": "dd9fd86d2670a0f4b52a0c65f4e7833264ee2f638c4b4b83def407d1ce6e69b5",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "b8def44067946a5d3ba011f74c9ed729b543c07036ba0927917d399263dd0b83"
+      "hash": "d7dd6c0dc6f3e39991591e640c27f70e70ad0ccb73de02cb0346225c3d7ae15b"
     },
     "references/diagram-plantuml.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/export-formats.md": {
       "sources": {
         "README.md": "d0082db0ba43f2594254dc328a059074005d71b871f95b01e5cb39139865f028",
         "docs/STATUS.md": "83704ce5dfec316b6d4bbda68e1c822e1fe100874271c16ff0869c16fb614128",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "1a24154431d179676e1da666c55bb78a57420ea368b35051a182f6ea1b94a359"
+      "hash": "b4804e34a508dc1955a640400e732b72cb7f14c4c2205efa1f2b06c9f35277c5"
     },
     "references/export-notes.md": {
       "sources": {
@@ -424,30 +424,30 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
     "references/export-options.md": {
       "sources": {
         "README.md": "d0082db0ba43f2594254dc328a059074005d71b871f95b01e5cb39139865f028",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "87531f4d6ed60a95ebe2180b9b4839fe812c3fb0c7733cf7c485736289f353ab"
+      "hash": "92086f415ab78aa4095d82d4dd8a531df85dc63dbd73b61081fa62053ffcda59"
     },
     "references/export-print-route.md": {
       "sources": {
         "docs/STATUS.md": "83704ce5dfec316b6d4bbda68e1c822e1fe100874271c16ff0869c16fb614128",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "3dce052b930b270ad508b4033a2bf4a07b4aa04e8294b91b14aca8b3df2eaf8c"
+      "hash": "00fff1d714ce3e993c18eb8c8315a169982ba741957c86afacdb72e9bbbefbd3"
     },
     "references/layout-builtin.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/layout-canvas-size.md": {
       "sources": {
         "docs/ARCHITECTURE.md": "af013c22a32b6c8429f65cd9ecdb54814a77c9e3221cd139e6f4fdb69e66b5cf",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "c74a3139af500e856859b0f294503d6c2741cf70002308f22bf49daca2c24afc"
+      "hash": "acc9cacf88268fda37d36af3626f509c37d99fd149c46f87f1920630651afd61"
     },
     "references/layout-custom.md": {
       "sources": {
@@ -458,40 +458,40 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
     },
     "references/layout-draggable.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/layout-global-layers.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb",
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d",
         "docs/THEMES.md": "2afc5a55b0f5207ce5c6e4b26563385968b07ef16dee8542e0d4b2a1d4612888"
       },
-      "hash": "bc78009dba607de695a96ef146d0f58653f09f3d11955b790a22fd8ea5e6493f"
+      "hash": "2a10b993a316f524bd97d4aa47451d34a5c6ecf898cddf61ac33ccdb23d9ff4f"
     },
     "references/layout-progress-bar.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/layout-slots.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/layout-transform.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/layout-zoom.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/mcp-server.md": {
       "sources": {
@@ -537,57 +537,57 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
     "references/presenter-dev-editor.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/presenter-notes.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/presenter-recording.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/presenter-remote.md": {
       "sources": {
         "README.md": "d0082db0ba43f2594254dc328a059074005d71b871f95b01e5cb39139865f028",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "87531f4d6ed60a95ebe2180b9b4839fe812c3fb0c7733cf7c485736289f353ab"
+      "hash": "92086f415ab78aa4095d82d4dd8a531df85dc63dbd73b61081fa62053ffcda59"
     },
     "references/presenter-switches.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/presenter-timer.md": {
       "sources": {
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0af19acf77799c395d72dd81708d41c8bf7d3e06d567b7c850e9c8722009dfc9"
+      "hash": "598dbe0c04c19f8402690fc9c73c0ff5526eee01e76169c6d2b5f69713293828"
     },
     "references/port-a-slidev-deck.md": {
       "sources": {
         "docs/PARITY.md": "3ab3d98b0b76c8e0dd7cd12651cb555043cf63b11a98f762a565523b03e67b7a",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "0cca5f96bd4f3cbc8e56a82013431c0648431b101ad1de58090155a5341f82bf"
+      "hash": "5faeb8fec780799b0a55ec1f76bb76092a23e0df776e91975b6f10e83cebf2d3"
     },
     "references/presenter-view.md": {
       "sources": {
         "docs/OFFLINE.md": "2809871dbab3ca10b0816dc58f83431f5684fe2428cff8818731a5a93a143841",
-        "docs/SYNTAX.md": "ff4c19fb679a6d54e18ac97f21b5f82b96da3b3f24b3a7a0af5553199f714cbb"
+        "docs/SYNTAX.md": "592418d10e2fc7e0d9db4cddfc389dfd76a04303c93060ddc5dcbd25cfb6634d"
       },
-      "hash": "7ba0ee5e5b82db4d0fc6f5d0e7e17019055b9826702aa1b24ae4d56e5b6e9592"
+      "hash": "957f3e3f73ff19883571780c1593701ce52b15b9ee6c095310a94e99b9cf1eac"
     },
     "references/setup-code-runners.md": {
       "sources": {
