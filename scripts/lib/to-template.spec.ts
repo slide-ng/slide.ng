@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { HtmlParser } from '@angular/compiler';
 import { toTemplate } from './to-template.mjs';
 import { initHighlighter } from './code/highlighter.mjs';
 
@@ -295,5 +296,57 @@ describe('toTemplate: the line of an HTML link warning', () => {
       '[slides] slide 2 (slides.md:1): ',
       '[slides] slide 2 (slides.md:5): ',
     ]);
+  });
+});
+
+describe('toTemplate: what is code and what is not', () => {
+  it('takes a ~~~ fence as code, so Angular syntax in it is not live', () => {
+    const html = toTemplate('~~~html\n<div *ngIf="show">{{ x }}</div>\n~~~');
+    expect(html).toContain('slide-ng-code-block-wrapper');
+    expect(html).not.toMatch(/<div \*ngIf/);
+    expect(html).not.toContain('{{ x }}');
+  });
+  it('renders a fence inside an alert as a code block', () => {
+    const html = toTemplate('> [!NOTE]\n> Use this:\n>\n> ```ts\n> const a = { b: 1 };\n> ```');
+    expect(html).toContain('markdown-alert');
+    expect(html.indexOf('markdown-alert')).toBeLessThan(
+      html.indexOf('slide-ng-code-block-wrapper'),
+    );
+    expect(html).not.toContain('`');
+  });
+  const parses = (html: string) => new HtmlParser().parse(html, 'slide').errors.map((e) => e.msg);
+  it.each([
+    ['a self-closing component', '<!--\n<app-widget [value]="v" />\n-->\n\nAfter.'],
+    ['control flow', '<!--\n@if (show) {\n\n  Some **text**\n\n}\n-->\n\nAfter.'],
+    ['a @let line', '<!-- TODO\n@let total = 3;\n-->\n\nAfter.'],
+  ])('keeps a commented-out %s one comment', (_, md) => {
+    const html = toTemplate(md);
+    expect(parses(html)).toEqual([]);
+    expect(html.match(/-->/g)).toHaveLength(1);
+    expect(html).toContain(md.slice(0, md.indexOf('-->') + 3));
+    expect(html).toContain('<p>After.</p>');
+  });
+  it('keeps a comment with math, a footnote and inline code in it as written', () => {
+    const md = '<!-- $a$ and [^1] and `b` -->\n\nText[^1]\n\n[^1]: Note';
+    const html = toTemplate(md);
+    expect(html).toContain('<!-- $a$ and [^1] and  -->');
+    expect(html).toContain('<sup class="footnote-ref">[1]</sup>');
+  });
+  it('does not read a comment sign in inline code as a comment', () => {
+    expect(toTemplate('Use `<!--` and `-->` to comment.')).toContain(
+      '<code ngNonBindable>&lt;!--</code>',
+    );
+  });
+  it('leaves the generator words in the text as they are', () => {
+    const html = toTemplate(
+      'Words NGFENCE0X and NGMATH0X and NGFOOT1X.\n\n```txt\nNGCODE0X NGKEEP0X NGFENCE0X\n```\n\n`NGKEEP0X`',
+    );
+    expect(text(html)).toContain('Words NGFENCE0X and NGMATH0X and NGFOOT1X.');
+    expect(html).not.toContain('undefined');
+    expect(text(html).match(/NGFENCE0X/g)).toHaveLength(2);
+    expect(text(html).match(/NGKEEP0X/g)).toHaveLength(2);
+    expect(text(html).match(/NGCODE0X/g)).toHaveLength(1);
+    expect(html).toContain('<code ngNonBindable>NGKEEP0X</code>');
+    expect(html).not.toContain('\u0001');
   });
 });

@@ -18,7 +18,8 @@ A claim[^1].
 ```
 
 - Alerts: `NOTE`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`.
-- Footnote numbers are not links; a note is one paragraph of inline markdown.
+- Footnote numbers are not links; a note is one paragraph of inline markdown. A note may be defined in another slot (`::right::`) than where it is used; it is listed under the slot that uses it.
+- A code fence may be written inside an alert, each line starting with `>`.
 
 <!-- verify -->
 

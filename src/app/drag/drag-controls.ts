@@ -1,7 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
+import { T } from '../i18n/t';
 import { Ui } from '../lib/ui-state';
 import { Arrow, Box, Corner, moveArrowEnd, nudgeDelta, resizeBox, rotationTo } from './drag-math';
-import { DragState, zoomOf } from './drag-state';
+import { DragState, DragTarget, zoomOf } from './drag-state';
 
 // The frame, corner handles and rotation handle of the element being dragged (Slidev's DragControl).
 // It sits inside the slide canvas, so everything here is in slide pixels. Arrow keys nudge the element.
@@ -12,6 +13,7 @@ import { DragState, zoomOf } from './drag-state';
     '(window:keydown)': 'key($event)',
     style: 'position: absolute; inset: 0; pointer-events: none; z-index: 40',
   },
+  imports: [T],
   templateUrl: './drag-controls.html',
 })
 export class DragControls {
@@ -21,9 +23,11 @@ export class DragControls {
   private hold: {
     x: number;
     y: number;
+    start: string; // the value when the handle was taken: a click that changed nothing is not written
     apply: (dx: number, dy: number, e: PointerEvent) => void;
   } | null = null;
-  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  // The nudged element whose write is waiting for the keys to rest.
+  private pending: { target: DragTarget; timer: ReturnType<typeof setTimeout> } | null = null;
 
   /** The active box with its real height, or null when something else (an arrow) is active. */
   protected box = computed<Box | null>(() => {
@@ -52,7 +56,12 @@ export class DragControls {
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    this.hold = { x: e.clientX, y: e.clientY, apply };
+    this.hold = {
+      x: e.clientX,
+      y: e.clientY,
+      start: JSON.stringify(this.drag.active()?.value()),
+      apply,
+    };
   }
 
   protected startResize(e: PointerEvent, corner: Corner) {
@@ -91,8 +100,16 @@ export class DragControls {
   protected end(e: PointerEvent) {
     if (!this.hold) return;
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
+    this.finish();
+  }
+
+  // The handle is let go (or taken away with Escape): write the place if it changed.
+  private finish() {
+    const hold = this.hold;
+    if (!hold) return;
     this.hold = null;
-    this.drag.active()?.commit();
+    const t = this.drag.active();
+    if (t && JSON.stringify(t.value()) !== hold.start) t.commit();
   }
 
   // ---- keyboard and clicks elsewhere
@@ -100,6 +117,7 @@ export class DragControls {
     const t = this.drag.active();
     if (!t) return;
     if (e.key === 'Escape') {
+      this.finish(); // the handle goes away with the frame: no pointerup will come
       this.drag.active.set(null);
       return;
     }
@@ -116,9 +134,17 @@ export class DragControls {
         x2: (v as Arrow).x2 + d.dx,
         y2: (v as Arrow).y2 + d.dy,
       });
-    // Holding a key nudges many times: write to the file once, when the keys rest.
-    clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => t.commit(), 400);
+    // Holding a key nudges many times: write to the file once, when the keys rest. Another element's nudges are written first.
+    if (this.pending && this.pending.target !== t) {
+      clearTimeout(this.pending.timer);
+      this.pending.target.commit();
+    }
+    clearTimeout(this.pending?.timer);
+    const timer = setTimeout(() => {
+      this.pending = null;
+      t.commit();
+    }, 400);
+    this.pending = { target: t, timer };
   }
 
   protected outside(e: PointerEvent) {

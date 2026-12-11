@@ -73,19 +73,23 @@ const encodePath = (file) => file.split('/').map(encodeURIComponent).join('/');
 /** The text of the service worker. `files` are relative to the folder the worker sits in; `version` names the cache. */
 export function serviceWorkerSource(files, version) {
   return `// Written by slide-ng build (pwa). Stores every file of the deck, then answers from the store.
-const CACHE = 'slide-ng-${version}';
+// The cache store belongs to the origin, so the name carries this deck's address: another deck's worker leaves it alone.
+const PREFIX = 'slide-ng ' + self.registration.scope + ' ';
+const CACHE = PREFIX + '${version}';
 const FILES = ${JSON.stringify(files.map(encodePath))};
 
 self.addEventListener('install', (event) => {
   // Relative addresses are relative to this file, so the deck can live under any base path.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  // 'reload' skips the browser's own copies, which can be older than this worker.
+  const requests = FILES.map((file) => new Request(file, { cache: 'reload' }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(requests)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
-  // A new version of the deck has a new cache name; the old ones go.
+  // A new version of the deck has a new cache name; this deck's old ones go.
   event.waitUntil(
     caches.keys()
-      .then((names) => Promise.all(names.filter((n) => n.startsWith('slide-ng-') && n !== CACHE).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(names.filter((n) => n.startsWith(PREFIX) && n !== CACHE).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   );
 });

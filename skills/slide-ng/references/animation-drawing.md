@@ -14,9 +14,9 @@ Drawings are per slide, shared between windows, and kept in the browser (`localS
 ```yaml
 drawings:
   enabled: true # false, or dev / build to allow it only in dev / only in the built deck
-  persist: true # with `slide-ng dev` running, save .slide-ng/drawings/<slide>.svg; builds show those files
+  persist: true # with `slide-ng dev` running, save .slide-ng/drawings/<slide>.svg; builds and the page show those files, not an older copy in the browser
   presenterOnly: false
-  syncAll: true # false: viewers' drawings stay on their own screen
+  syncAll: true # false: viewers' drawings stay on their own screen (and are gone when that page reloads)
 ```
 
 - With `persist`, commit `.slide-ng/drawings/` if the drawings should ship with the deck.

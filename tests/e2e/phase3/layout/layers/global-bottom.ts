@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-// Test layer (copied to src/app/layers while the layout deck is built): a small label that says where it is.
 // Test layer: a small label that says where it is.
 @Component({
   selector: 'test-global-bottom',

@@ -177,9 +177,7 @@
   addEventListener('message', (e) => {
     if (e.source !== parentWindow || !deck.includes(e.origin)) return;
     const command = e.data?.slideNgWeb;
-    if (command?.type === 'go' && typeof command.url === 'string')
-      location.replace(toProxy(command.url));
-    else if (command?.type === 'reload') location.reload();
+    if (command?.type === 'reload') location.reload();
     else if (command?.type === 'state') report();
   });
   report();

@@ -19,7 +19,7 @@ dragPos:
 ```
 
 - Click an element to select it: corner handles resize (Shift keeps the shape), the round handle above rotates (Shift snaps to 15 degrees), arrow keys nudge 1 px (Shift: 10 px).
-- While `slide-ng dev` runs the new place is written back into `slides.md` (a name is written to `dragPos`). A built deck keeps a move only until the page closes.
+- While `slide-ng dev` runs the new place is written back into `slides.md` (a name is written to `dragPos`), unless the slide changed in the file since the page read it (the page then says it is not saved). A built deck keeps a move only until the page closes.
 - Put the element directly in the slide, not inside a positioned wrapper.
 - `slide-ng-drag-arrow` takes `pos` (`x,y,width,height`, as Slidev: from (x, y) to (x + width, y + height)), `color`, `[width]`.
 

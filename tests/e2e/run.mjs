@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { launch, reporter, serve } from './browser.mjs';
 import { consoleProblem } from '../console-problem.mjs';
+import { run as checkHarness } from './harness.mjs';
 
 if (!process.env.SKIP_BUILD) execSync('npm run build', { stdio: 'inherit' });
 const { server, port } = await serve('dist/slide-ng/browser');
@@ -256,5 +257,6 @@ t.ok(
 
 t.ok('no console errors or warnings', problems.length === 0, JSON.stringify(problems));
 await browser.close();
+await checkHarness(t);
 server.close();
 process.exit(t.done());

@@ -1,6 +1,7 @@
 // Click values the app can only reject at run time (in the browser console, without a slide number): the generator reads
 // the ones written as plain text and says what is wrong, with the slide and the line. `clicks` and `clicksStart` in the
 // frontmatter are checked here too.
+import { maskCode } from './fences.mjs';
 
 /**
  * `clicks` and `clicksStart` of a slide's frontmatter as numbers, or null when not set. A value that is not a number, or a
@@ -31,19 +32,6 @@ export function clickSettings(frontmatter, warn) {
   }
   return { clicks, clicksStart };
 }
-
-// Code is text: its lines are kept (as empty lines) so that the line numbers stay right.
-const blank = (text) => text.replace(/[^\n]/g, '');
-const withoutCode = (markdown) =>
-  markdown
-    .replace(
-      /^([ \t]*)(`{3,}|~{3,})([^\n]*)\n[\s\S]*?^[ \t]*\2[ \t]*$/gm,
-      (all, indent, ticks, info) => {
-        const open = indent + ticks + info;
-        return open + blank(all.slice(open.length));
-      },
-    )
-    .replace(/`[^`\n]*`/g, (code) => ' '.repeat(code.length));
 
 const TAG = /<([A-Za-z][\w-]*)((?:"[^"]*"|'[^']*'|[^<>"'])*)>/g;
 const ATTRIBUTE = /\s([^\s=>"'/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g;
@@ -85,7 +73,7 @@ function checkRange(shown, value, line, warn) {
  * @param {string} markdown the slide's markdown @param {(message: string, line: number) => void} warn line counts from 0
  */
 export function checkClickValues(markdown, warn) {
-  const text = withoutCode(markdown);
+  const text = maskCode(markdown);
   const lineAt = (index) => text.slice(0, index).split('\n').length - 1;
   // The inside of each <slide-ng-switch>, to know which `at` belongs to a switch child.
   const switches = [...text.matchAll(/(<slide-ng-switch\b[^>]*>)[\s\S]*?<\/slide-ng-switch>/g)].map(

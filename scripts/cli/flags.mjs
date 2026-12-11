@@ -4,7 +4,7 @@ import { didYouMean } from '../lib/did-you-mean.mjs';
 
 // A small command line reader, so every command parses flags the same way.
 //   spec = { port: { type: 'number', alias: 'p' }, open: { type: 'boolean' }, format: { type: 'string' } }
-// Types: string, number, boolean, and `optional` (`--remote` is true, `--remote=secret` is the text; it never takes the next argument).
+// Types: string, number, boolean, and `optional` (`--remote` is true, `--remote=secret` is the text, `--remote=false` is false; it never takes the next argument).
 // Accepts `--port 3030`, `--port=3030`, `-p 3030`, `--open`, `--no-open` (false), and `--` (the rest is positional).
 // An unknown flag is an error, so a typo is never silently ignored.
 // The flags `slide-ng` itself takes before any command (`slide-ng --version`), for the did-you-mean of a mistyped one.
@@ -56,11 +56,12 @@ export function parseFlags(argv, spec, { command, elsewhere = {} } = {}) {
     if (!s) throw new Error(unknownFlag(name, spec, command, elsewhere));
 
     if (s.type === 'boolean') {
-      flags[name] = inline === undefined ? true : !['false', '0', 'no'].includes(inline);
+      flags[name] = inline === undefined ? true : !isOff(inline);
       continue;
     }
+    // `--remote=false` is off, not a password
     if (s.type === 'optional') {
-      flags[name] = inline === undefined ? true : inline;
+      flags[name] = inline === undefined ? true : isOff(inline) ? false : inline;
       continue;
     }
     // A value flag takes `=value` or the next argument, unless that is another flag (`--out --base /x/` forgot the folder);
@@ -97,6 +98,8 @@ function unknownFlag(name, spec, command, elsewhere) {
   if (!Object.keys(spec).length && command) return `${head} slide-ng ${command} takes no flags.`;
   return head;
 }
+
+const isOff = (text) => ['false', '0', 'no', 'off'].includes(text.toLowerCase());
 
 function splitOnce(text, sep) {
   const at = text.indexOf(sep);

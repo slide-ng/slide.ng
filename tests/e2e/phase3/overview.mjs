@@ -1,8 +1,7 @@
 // The pages /overview (every slide with a clicks slider and its notes) and /entry (links), and the way there from the
 // quick overview. Editing notes needs the dev server and is checked in tests/e2e/dev-server.mjs.
-export async function run({ t, base, browser, problems, open, press, until }) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  page.on('pageerror', (e) => problems.push(String(e)));
+export async function run({ t, base, newPage, open, press, until }) {
+  const page = await newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto(`${base}/overview`);
   await page.locator('.overview-row').first().waitFor({ timeout: 15000 });
   t.ok('/overview lists every slide', (await page.locator('.overview-row').count()) === 4);
@@ -82,7 +81,7 @@ export async function run({ t, base, browser, problems, open, press, until }) {
 
   // Landmarks and headings: each page has one main landmark and a level-one heading (visually hidden where the page
   // shows none); on the audience page the slide is inside the main landmark.
-  const landmarks = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const landmarks = await newPage({ viewport: { width: 1280, height: 900 } });
   for (const [path, ready] of [
     ['/overview', '.overview-row'],
     ['/notes', '#notes-scroller'],

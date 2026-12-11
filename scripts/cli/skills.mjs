@@ -9,6 +9,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
 } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -50,8 +51,11 @@ function isOurSkill(dir) {
   );
 }
 
-// `packageRoot` and `project` are only given by tests.
-export async function skillsCommand(argv, { packageRoot = ownRoot, project = process.cwd() } = {}) {
+// `packageRoot`, `project` and `copy` are only given by tests.
+export async function skillsCommand(
+  argv,
+  { packageRoot = ownRoot, project = process.cwd(), copy = cpSync } = {},
+) {
   const [action, ...rest] = argv;
   if (action !== 'install')
     throw new Error(
@@ -67,17 +71,35 @@ export async function skillsCommand(argv, { packageRoot = ownRoot, project = pro
   if (!existsSync(join(source, 'SKILL.md'))) throw new Error(`The skill is missing from ${source}`);
   const target = checkInsideProject(project, join(flags.dir ?? DEFAULT_SKILLS_DIR, SKILL_NAME));
 
-  if (existsSync(target) || isLink(target)) {
+  const replacing = existsSync(target) || isLink(target);
+  if (replacing) {
     if (isLink(target)) throw new Error(`Refusing to replace ${target}: it is a symbolic link.`);
     if (!flags.force)
       throw new Error(`${target} already exists. Pass --force to replace it with this version.`);
     if (!isOurSkill(target))
       throw new Error(`Refusing to replace ${target}: it is not the ${SKILL_NAME} skill.`);
-    rmSync(target, { recursive: true });
   }
   mkdirSync(dirname(target), { recursive: true });
   checkInsideProject(project, target); // again, now that the parents exist
-  cpSync(source, target, { recursive: true, dereference: false });
+  // The copy is made beside the target and moved in, so a copy that stops half way never leaves a skill without its SKILL.md
+  // (neither install nor --force would touch such a folder), and the old copy is only moved away once the new one is whole.
+  const fresh = join(dirname(target), `.${SKILL_NAME}-new-${process.pid}`);
+  const old = join(dirname(target), `.${SKILL_NAME}-old-${process.pid}`);
+  rmSync(fresh, { recursive: true, force: true });
+  rmSync(old, { recursive: true, force: true });
+  try {
+    copy(source, fresh, { recursive: true, dereference: false });
+    if (replacing) renameSync(target, old);
+    try {
+      renameSync(fresh, target);
+    } catch (error) {
+      if (replacing) renameSync(old, target);
+      throw error;
+    }
+  } finally {
+    rmSync(fresh, { recursive: true, force: true });
+    rmSync(old, { recursive: true, force: true });
+  }
   console.log(`Installed the ${SKILL_NAME} skill in ${target}`);
   return target;
 }

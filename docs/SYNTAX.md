@@ -196,7 +196,7 @@ All layouts of Slidev, with the same names and props (pictures of each are in [`
 `image` is an address or a colour for the background. `image: /photo.png` is the file `public/photo.png`: the `public/`
 folder is the site's root, so the address has no `/public` in it (the generator warns about `/public/photo.png` and about a
 picture that `public/` does not have, and about a relative one, `./logo.png`, that is neither next to the markdown file nor in
-`public/`). An unknown layout name prints a warning that names the nearest layout, lists the names
+`public/`). A relative one next to the markdown file (`image: ./images/pic.png`) is copied to `_local/` and served, as for a picture in the text. An unknown layout name prints a warning that names the nearest layout, lists the names
 and uses `default`.
 
 ### Slots: `::name::`
@@ -417,7 +417,7 @@ the current slide (and what is below it) is shown, `onlySiblings` shows the list
 
 ## Code
 
-Code fences are coloured while the slides are generated (Shiki), so the browser gets finished HTML.
+Code fences are coloured while the slides are generated (Shiki), so the browser gets finished HTML. `~~~` fences work like backtick fences, also in a list item or a quote.
 The language is the first word. Everything after it is optional and written in Slidev's order:
 
 ````md
@@ -477,6 +477,8 @@ yarn add @slide-ng/core
 
 ::
 ````
+
+A group without the closing `::` gives a warning; the fences still make tabs and the text after them is kept.
 
 An icon goes in front of a code block, code group tab or Magic Move title: write it in the title as `~i-set:name~` (`[npm ~i-carbon:terminal~]`; its `@iconify-json` set must be installed, and a name the installed set does not have gets a warning),
 or install `@iconify-json/vscode-icons` and Slidev's built-in icons are matched from the title (`npm`, `pnpm`, `vue`, `package.json`, `.ts`, `.svg`, ...; the longest name wins).
@@ -563,14 +565,15 @@ Set the server in the headmatter: `plantUmlServer: https://www.plantuml.com/plan
 
 An editor in the slide (the Monaco editor, loaded only when a deck has one, no network needed):
 
-````md
+````text
 ```ts {monaco}
 const message: string = 'edit me';
 ```
 
 ```ts {monaco-diff}
 console.log('Original text');
-~~~console.log('Modified text');
+~~~
+console.log('Modified text');
 ```
 
 ```ts {monaco-run} {autorun:false, showOutputAt:'+1', height:'auto'}
@@ -659,7 +662,7 @@ A claim[^1].
 [^1]: The note is listed at the bottom of the slide.
 ```
 
-Footnote numbers are not links. A note is one paragraph of inline markdown.
+Footnote numbers are not links. A note is one paragraph of inline markdown. A footnote may be defined in another slot (`::right::`) than where it is used; it is listed under the slot that uses it. A code fence may be written inside an alert, each line starting with `>`.
 
 `{#id .class}` at the end of a heading puts an id and classes on it (`## Results {#results .text-red}`), and `{width=120}` or
 `{height=80}` right after a picture sets its size (`![logo](/logo.png){width=120}`). `:emoji:` shortcodes are not converted: type the emoji.
@@ -962,7 +965,7 @@ The audience page (`/3`) in another window or on another device follows it; `/no
 An audience page opened (or reloaded) while a presenter page is open goes to the presenter's slide and click, whatever its address says (`/3` shows the presenter's slide 7), as in Slidev, once that presenter has moved: a presenter page that only opened takes along an audience page at slide 1, not one at another slide. Disable in its sync menu lets it look around on its own.
 `/overview` lists every slide with its notes beside it and a clicks slider under it (the button at the top of the quick overview, `o`,
 goes there); `/entry` links to the slides, presenter, notes and overview pages.
-In notes, `[click]` marks where the next click starts and `[click:3]` moves three clicks on (counted from the marker before it, as in Slidev); double click a marker to jump there. The layout button cycles three arrangements.
+In notes, `[click]` (in a code span or code block it is shown as text) marks where the next click starts and `[click:3]` moves three clicks on (counted from the marker before it, as in Slidev); double click a marker to jump there. The layout button cycles three arrangements.
 Drag the borders of the notes pane to change its width and height; each layout keeps its own sizes in the browser (240 to 720 px wide, at most 70% of the page; at least 160 px high, at most 75%). Layout 1 on a tall, narrow screen has no handles.
 In dev, **Edit Notes** (the pencil next to the font size buttons) turns the notes into a text box: what you type is saved as the slide's note in the markdown (only the note, half a second after you stop; Ctrl/Cmd+S at once). Escape, a click outside or the pencil ends editing, and the click markers work again. The bar's editor button shows the side editor in the notes pane. Neither is in a build.
 Windows of one browser follow each other with no server; other devices need the dev server (see Remote below).
@@ -993,7 +996,7 @@ sender's clock). A reload of the presenter tab keeps it. A presenter tab opened 
 the dev server runs from the server too; in a built deck with no other window left open it starts again. Every tab keeps the timer it shows,
 so a restart of the dev server (`r`) keeps it too. As with moves, the newest change wins: a start, pause or reset carries its time, so a
 tab that comes back with the timer it kept (a reload, a phone tab the browser had put away) does not undo a later reset or pause from
-another window. Hover the clock (or Tab to it) for the pause, play and reset buttons; on a touch screen they
+another window. Changes made in two windows within 100 ms of each other count as made at the same moment: the window with the higher id wins, the same in every window. Hover the clock (or Tab to it) for the pause, play and reset buttons; on a touch screen they
 are always shown.
 
 **Without the presenter page**, the timer can be on the slides too. **Show Timer** in the settings menu or the right-click menu puts
@@ -1082,9 +1085,9 @@ Drawings are per slide, shared between windows, and kept in the browser. Headmat
 ---
 drawings:
   enabled: true # false, or dev / build to allow it only while developing / only in the built deck
-  persist: true # while the dev server runs (`slide-ng dev`), save .slide-ng/drawings/<slide>.svg; builds show those files
+  persist: true # while the dev server runs (`slide-ng dev`), save .slide-ng/drawings/<slide>.svg; builds show those files, and so does the page (not an older copy in the browser)
   presenterOnly: false
-  syncAll: true # false: viewers' drawings stay on their own screen
+  syncAll: true # false: viewers' drawings stay on their own screen (and are gone when that page reloads)
 ---
 ```
 
@@ -1119,7 +1122,7 @@ dragPos:
 ```
 
 Click an element to select it: corner handles resize (Shift keeps the shape), the round handle above rotates (Shift snaps to 15 degrees), arrow keys move it 1 px (Shift: 10 px).
-While the dev server runs (`slide-ng dev`, or `npm run dev` in a deck made with `slide-ng create`), the new place is written back into slides.md (a name is written to `dragPos`). A built deck keeps a move only until the page closes.
+While the dev server runs (`slide-ng dev`, or `npm run dev` in a deck made with `slide-ng create`), the new place is written back into slides.md (a name is written to `dragPos`), unless the slide changed in the file since the page read it (the page then says it is not saved). A built deck keeps a move only until the page closes.
 Put the element directly in the slide (not inside a positioned wrapper), as in Slidev.
 
 ## Size, zoom, layers and routing
@@ -1146,7 +1149,7 @@ counts as done, so the progress reaches 1; with `preloadImages: false` it is 1 (
 (save data, 2g, 3g), `preloadComplete` becomes true only once every slide's pictures were loaded by visiting them. All slides are in the first bundle, so `preload` has no other effect here.
 
 Layers: add any of `layers/global-top.ts`, `global-bottom.ts`, `slide-top.ts`, `slide-bottom.ts`, `custom-nav-controls.ts` next to `slides.md` (or in a theme or addon), each `export default` of a standalone component.
-`global-*` appear once over or under all slides, `slide-*` inside every slide (inject `SLIDE_NO` to know which). They let clicks through; give your own elements `pointer-events: auto` if they need the mouse.
+`global-*` appear over or under all slides and keep their state from slide to slide, unless the component injects `SLIDE_NO` (it is then built again for each slide), `slide-*` inside every slide (inject `SLIDE_NO` to know which). They let clicks through; give your own elements `pointer-events: auto` if they need the mouse.
 `custom-nav-controls` adds its content to the end of the navigation bar, after the slide counter, on the deck and on the presenter page (as in Slidev).
 For the other layers the deck's file replaces a theme's or addon's; `custom-nav-controls` of every root is drawn instead: the theme's first, then each addon's, then the deck's.
 Give a button `class="slidev-icon-btn"` and a `title` to look like the built-in ones, and inject `Nav` (`slide-ng/lib/nav`) to move: `(click)="nav.next()"`.
@@ -1157,7 +1160,7 @@ A layer's template is not a slide: the built-in tags are not there by themselves
 While the dev server runs (`slide-ng dev`, or `npm run dev` in a deck made with `slide-ng create`): the **edit** button in the bar opens a side editor with the current slide's markdown (saved as you type; on the presenter page it takes the notes pane), the presenter's notes can be edited in place, slide-ng-drag and drawings are written to files, and `{monaco-write}` saves.
 A double click on a note in `/overview`, or Enter on it (Tab reaches it), edits it (leaving the text saves it, Escape cancels). On a narrow screen the notes are below each slide. `/notes-edit` has every note in one text,
 each after a `--- #N` line; the notes that changed are saved after a short pause, and a text whose `--- #N` lines were changed is not saved.
-Saving a note rebuilds the deck and reloads the page; `/notes-edit` keeps the caret and what was typed meanwhile, also while the
+Saving a note rebuilds the deck and reloads the page; `/notes-edit` keeps the caret and what was typed meanwhile (a note that someone else saved in the file meanwhile is not written over: the file's note stays, and the page says it is not saved when you had typed in that note; the presenter's note box keeps what was typed while its save was going out the same way), also while the
 page starts again (`src/index.html` keeps those keys until the text is back, only on a load of `/notes-edit` itself; a static build leaves that script out) and while the notes are read again; only a key pressed
 in the instant the browser swaps the page is lost. Both note editors take each line's direction from its first letter
 (`unicode-bidi: plaintext`), so a line mixing Arabic and Latin keeps its order in either kind of deck.
@@ -1196,7 +1199,7 @@ htmlAttrs: { data-theme: x } # more attributes on <html>
 seoMeta: # Open Graph and Twitter tags (ogTitle, ogDescription, ogImage, ogUrl, twitterCard, ...)
   ogImage: auto # auto = a screenshot of slide 1 made by the build; or a web address. An og-image.png next to slides.md is used when none is given
   ogUrl: https://example.org/talk # the public address; makes the picture's address complete
-download: true # a PDF button in the bar (`slide-ng build` makes the PDF; without Chromium it warns, `--download` fails); or a file name or address
+download: true # a PDF button in the bar (`slide-ng build` makes the PDF; without Chromium it warns, `--download` fails); or a file name (not one with `..`; it is ignored then) or address
 exportFilename: my-talk # the name of the exported file, without the extension. Only a plain name: folders and .. are removed
 export: # defaults for `slide-ng export`; command line flags win
   format: pdf
@@ -1409,10 +1412,12 @@ has one fetch handler (`browser-proxy.js`) and a file for each host that can run
   `https://deck-proxy.<you>.workers.dev/?url=%s`.
 - **Deno Deploy**: deploy `deno.js`; the address is `https://<project>.deno.dev/?url=%s`.
 
-Set `DECK_ORIGINS` on the host to the deck's address (`https://you.github.io`; several are separated by commas): the proxy then only
-answers that deck when it opens a page. It reads the browser's `Referer`; a sandboxed page sends none, so moving on from a page
-shown in a frame is let through without one. That keeps scripts off it, not another site that frames it (which only costs your plan
-its requests). Every page it shows is sandboxed on an origin of its own, so it cannot reach the deck (also when the proxy is on the
+Set `DECK_ORIGINS` on the host to the deck's address (`https://you.github.io`; several are separated by commas): the proxy then
+turns away requests whose `Referer` names another site, and clients that send no `Referer` and do not load a page or a frame. This
+is a convenience, not access control. A sandboxed page sends no `Referer`, so a request without one that the browser makes for a
+page or a frame is let through, otherwise moving on from a shown page would fail. That means another site can frame the proxy
+with `referrerpolicy="no-referrer"`, and anyone can open its address in the browser; both only cost your plan its requests.
+Every page it shows is sandboxed on an origin of its own, so it cannot reach the deck (also when the proxy is on the
 deck's own site, as with Netlify) or the other pages, and their cookies are dropped; sites that need their own storage or a sign-in
 may not work, and nobody should sign in to anything through it. It refuses addresses written as local or private (`localhost`,
 private and link-local ranges, names without a dot); it does not look up names, so run it on one of these hosts, which cannot reach a

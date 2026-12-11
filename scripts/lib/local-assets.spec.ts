@@ -20,6 +20,23 @@ describe('localAssets', () => {
     );
     expect([...found]).toEqual(['images/a b.png']);
   });
+  it('serves the picture of a layout (image, background) next to slides.md too', () => {
+    const found = new Set<string>();
+    expect(
+      localAssets(
+        '<sn-image-right image="./images/a%20b.png"><sn-cover background="./images/a%20b.png">',
+        ctx,
+        found,
+      ),
+    ).toBe(
+      '<sn-image-right image="/_local/images/a%20b.png"><sn-cover background="/_local/images/a%20b.png">',
+    );
+    expect([...found]).toEqual(['images/a b.png']);
+  });
+  it('leaves a background that is a colour or a root address as it is', () => {
+    const html = '<sn-cover background="#123"><sn-cover background="/logo.png">';
+    expect(localAssets(html, ctx, new Set())).toBe(html);
+  });
   it('leaves files in public, missing files and files outside the deck', () => {
     const found = new Set<string>();
     const html =

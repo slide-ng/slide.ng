@@ -63,6 +63,16 @@ describe('devPlan', () => {
   it('no password is made without --remote', () => {
     expect(devPlan([], { SLIDE_NG_PASSWORD: 'x' })).toMatchObject({ remote: false, password: '' });
   });
+  it.each(['false', 'FALSE', '0', 'no', 'off', 'Off'])(
+    '--remote=%s keeps remote mode off',
+    (word) => {
+      expect(devPlan([`--remote=${word}`], { SLIDE_NG_PASSWORD: 'x' })).toMatchObject({
+        remote: false,
+        password: '',
+        host: undefined,
+      });
+    },
+  );
   it('--remote does not swallow the next argument', () => {
     expect(devPlan(['--remote', 'other.md'], {}).entry.endsWith('other.md')).toBe(true);
   });

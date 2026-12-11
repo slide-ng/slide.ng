@@ -99,7 +99,13 @@ export class Deck {
     const id = link?.getAttribute('href')?.slice(1);
     if (!link || !id || id.startsWith('/')) return;
     e.preventDefault();
-    document.getElementById(decodeURIComponent(id))?.scrollIntoView({ block: 'nearest' });
+    let name = id;
+    try {
+      name = decodeURIComponent(id);
+    } catch {
+      /* not percent-encoding (`#50%`): the id as written */
+    }
+    document.getElementById(name)?.scrollIntoView({ block: 'nearest' });
   }
   private openInBrowser(e: MouseEvent) {
     if (!this.browser.links() || e.defaultPrevented || e.button !== 0) return false;

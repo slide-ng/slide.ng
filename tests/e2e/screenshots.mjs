@@ -1,8 +1,8 @@
 // `npm run screenshots`: saves a picture of every layout (light and dark) and of the controls
 // to docs/screenshots/, so they can be compared by eye with Slidev. Uses the showcase deck.
-import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { launch, serve } from './browser.mjs';
+import { buildDecks } from './deck.mjs';
 
 const OUT = 'docs/screenshots';
 const LAYOUTS = [
@@ -27,11 +27,7 @@ const LAYOUTS = [
   'end',
 ];
 
-if (!process.env.SKIP_BUILD)
-  execSync(
-    'SLIDES_FILE=tests/e2e/showcase/slides.md node scripts/generate.mjs && node node_modules/@angular/cli/bin/ng.js build --output-path dist/showcase && node scripts/generate.mjs',
-    { stdio: 'inherit', env: { ...process.env, SLIDES_FILE: 'tests/e2e/showcase/slides.md' } },
-  );
+await buildDecks([['showcase', 'tests/e2e/showcase/slides.md']]);
 mkdirSync(OUT, { recursive: true });
 const { server, port } = await serve('dist/showcase/browser');
 const browser = await launch();

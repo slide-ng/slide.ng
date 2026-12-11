@@ -94,3 +94,28 @@ describe('watchFolder', () => {
     expect(await waitFor(seen, 'styles/index.css')).toBe(true);
   });
 });
+
+describe('watchFolder: a folder deleted and made again at once', () => {
+  it('keeps watching it, also when the file system gives the new folder the old inode number', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'watch-'));
+    const dir = join(parent, 'components');
+    mkdirSync(dir);
+    const seen: string[] = [];
+    const { close } = watchFolder(dir, (folder: string, name: string | null) =>
+      seen.push(join(folder, name ?? '<again>')),
+    );
+    try {
+      // No turn of the event loop between the delete and the new folder, so the watch's own event comes after both.
+      for (let round = 0; round < 10; round++) {
+        rmSync(dir, { recursive: true });
+        mkdirSync(dir);
+        await sleep(150);
+        seen.length = 0;
+        writeFileSync(join(dir, 'badge.ts'), `// ${round}`);
+        expect(await waitFor(seen, 'components/badge.ts')).toBe(true);
+      }
+    } finally {
+      close();
+    }
+  });
+});

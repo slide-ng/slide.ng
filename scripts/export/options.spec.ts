@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveExportOptions } from './options.mjs';
+import { exportTimings, resolveExportOptions } from './options.mjs';
 
 describe('resolveExportOptions', () => {
   it('has Slidev defaults', () => {
@@ -23,6 +23,24 @@ describe('resolveExportOptions', () => {
       scale: 1,
       withToc: true,
     });
+  });
+  it("keeps the deck's value for a flag that was not given", () => {
+    const head = { export: { timeout: 120000, wait: 500, scale: 3 } };
+    const o = resolveExportOptions({ timeout: undefined, wait: undefined, scale: undefined }, head);
+    expect(o).toMatchObject({ timeout: 120000, wait: 500, scale: 3 });
+    expect(resolveExportOptions({ timeout: 5000 }, head).timeout).toBe(5000);
+  });
+  it('takes only the waiting times of the deck for a picture made at build time', () => {
+    const head = { export: { timeout: 90000, wait: 200, waitUntil: 'load', dark: true, scale: 3 } };
+    const o = resolveExportOptions({ format: 'png', scale: 1.5 }, exportTimings(head));
+    expect(o).toMatchObject({
+      timeout: 90000,
+      wait: 200,
+      waitUntil: 'load',
+      dark: false,
+      scale: 1.5,
+    });
+    expect(resolveExportOptions({}, exportTimings({})).timeout).toBe(30000);
   });
   it('turns pptx into one slide per click, unless said otherwise', () => {
     expect(resolveExportOptions({ format: 'pptx' }, {}).withClicks).toBe(true);

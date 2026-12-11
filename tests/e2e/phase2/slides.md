@@ -226,9 +226,7 @@ const plain = 'no twoslash here'
 
 # Video and embeds
 
-<slide-ng-video id="vid" slide-ng-click autoplay="true" autoreset="click" controls>
-  <source src="/missing.webm" type="video/webm" />
-</slide-ng-video>
+<slide-ng-video id="vid" slide-ng-click autoplay="true" autoreset="click" controls></slide-ng-video>
 
 <slide-ng-video id="vid-once" slide-ng-click autoplay="once" class="h-20"></slide-ng-video>
 

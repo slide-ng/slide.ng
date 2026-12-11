@@ -5,6 +5,7 @@ import {
   readFileSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -85,6 +86,23 @@ describe('syncRoots', () => {
     expect(readFileSync(join(generated, 'public/logo.png'), 'utf8')).toBe('deck logo');
     expect(readFileSync(join(generated, 'public/only-theme.txt'), 'utf8')).toBe('t');
     expect(existsSync(join(generated, 'roots/theme-t/ignored'))).toBe(false);
+  });
+  it('does not write a public file again that a later root overrides and nothing changed', () => {
+    const generated = folder(),
+      theme = folder(),
+      deck = folder();
+    put(theme, { 'public/logo.png': 'theme logo' });
+    put(deck, { 'public/logo.png': 'deck logo' });
+    const roots = [
+      { id: 'theme-t', dir: theme },
+      { id: 'deck', dir: deck },
+    ];
+    syncRoots(roots, generated);
+    const target = join(generated, 'public/logo.png');
+    utimesSync(target, 1000, 1000);
+    syncRoots(roots, generated);
+    expect(statSync(target).mtimeMs).toBe(1000000);
+    expect(readFileSync(target, 'utf8')).toBe('deck logo');
   });
   it('removes what a root no longer has', () => {
     const generated = folder(),

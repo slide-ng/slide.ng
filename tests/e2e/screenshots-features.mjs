@@ -1,8 +1,8 @@
 // Part of `npm run screenshots`: a picture of every feature slide of the phase 2 deck
 // (code, math, diagrams, Monaco, marks, alerts, ...), light and dark, at the last click.
-import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { launch, serve } from './browser.mjs';
+import { buildDecks } from './deck.mjs';
 
 const OUT = 'docs/screenshots';
 // slide number -> picture name. Slide 14 (tweet, bluesky, video) needs the network, so it has no picture.
@@ -23,17 +23,7 @@ const SLIDES = {
   16: 'markdown-extras',
 };
 
-if (!process.env.SKIP_BUILD) {
-  const ng = 'node node_modules/@angular/cli/bin/ng.js build --output-path dist/phase2';
-  try {
-    execSync(`node scripts/generate.mjs && ${ng}`, {
-      stdio: 'inherit',
-      env: { ...process.env, SLIDES_FILE: 'tests/e2e/phase2/slides.md' },
-    });
-  } finally {
-    execSync('node scripts/generate.mjs', { stdio: 'ignore' });
-  }
-}
+await buildDecks([['phase2', 'tests/e2e/phase2/slides.md']]);
 mkdirSync(OUT, { recursive: true });
 const tinySvg =
   '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="teal"/></svg>';

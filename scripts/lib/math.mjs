@@ -4,6 +4,7 @@ import katex from 'katex';
 import { Marked } from 'marked';
 import { splitRanges, parseOptions, rangeOutside } from './code/meta.mjs';
 import { attrs, escapeCode, protect } from './protect.mjs';
+import { shield, unshield } from './placeholders.mjs';
 
 // $$ {ranges} {options} <newline> latex <newline> $$      or a single line: $$ latex $$
 const BLOCK =
@@ -106,16 +107,27 @@ const titleMarked = new Marked({
 const texSource = (latex) =>
   latex.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** `extractMath` for a title: inline code is set aside first, so a `$` in it is not math. */
+export function extractTitleMath(title) {
+  const codes = [];
+  const masked = title.replace(/(`+)(?!`)[^\n]+?\1/g, (code) => `NGCODE${codes.push(code) - 1}X`);
+  const { markdown, maths } = extractMath(masked);
+  const back = (text) => text.replace(/NGCODE(\d+)X/g, (_, i) => codes[+i]);
+  return { markdown: back(markdown), maths: maths.map((m) => ({ ...m, latex: back(m.latex) })) };
+}
+
 /** A slide title as HTML: inline markdown and `$math$` drawn by KaTeX, raw HTML escaped. Null when there is no title. */
 export function titleHtml(title) {
   if (title == null) return null;
   // parseInline runs on the whole string so that emphasis, links or code around a formula still pair up;
   // NGMATHnX is plain alphanumerics, so marked leaves it alone and we swap it for the KaTeX output after.
-  const { markdown, maths } = extractMath(String(title));
-  return titleMarked.parseInline(markdown, { async: false }).replace(
-    /NGMATH(\d+)X/g,
-    // As in the slide's body (renderMath): the drawing says nothing to a screen reader, so its TeX is read out instead.
-    (_, i) =>
-      `<span class="sr-only">${texSource(maths[+i].latex)}</span>${render(maths[+i].latex, false)}`,
+  const { markdown, maths } = extractTitleMath(shield(String(title)));
+  return unshield(
+    titleMarked.parseInline(markdown, { async: false }).replace(
+      /NGMATH(\d+)X/g,
+      // As in the slide's body (renderMath): the drawing says nothing to a screen reader, so its TeX is read out instead.
+      (_, i) =>
+        `<span class="sr-only">${texSource(maths[+i].latex)}</span>${render(maths[+i].latex, false)}`,
+    ),
   );
 }

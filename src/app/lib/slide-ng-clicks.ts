@@ -10,9 +10,10 @@ import {
   effect,
   inject,
   input,
+  signal,
 } from '@angular/core';
 import { clickAnimationClasses } from './click-animation';
-import { ClicksContext, RawAt, RawSingleAt, normalizeSingle } from './clicks';
+import { ClickInfo, ClicksContext, RawAt, RawSingleAt, normalizeSingle } from './clicks';
 import { stateOf } from './slide-ng-click';
 
 @Component({
@@ -43,22 +44,32 @@ export class SlideNgClicks implements OnInit, OnDestroy {
 
     const items = this.items(depth);
     const animations = this.animationClasses(this.animation());
+    const infos = items.map(() => signal<ClickInfo | null>(null));
+    // Slidev's "gap": reserve the rest of the clicks so later elements start after the list.
+    const gap = {};
+    this.keys.push(...items, gap, this);
 
-    let index = 1,
-      previous = 0;
-    for (const li of items) {
-      const showAt = +at + Math.ceil(index++ / every) - 1;
-      const delta = showAt - previous;
-      previous = showAt;
-      const info = this.ctx.calculate(relative ? (delta >= 0 ? `+${delta}` : `${delta}`) : showAt)!;
-      this.ctx.register(li, info, { el: li });
-      this.keys.push(li);
+    const place = () => {
+      let previous = 0;
+      items.forEach((li, i) => {
+        const showAt = +at + Math.ceil((i + 1) / every) - 1;
+        const delta = showAt - previous;
+        previous = showAt;
+        const info = this.ctx.calculate(
+          relative ? (delta >= 0 ? `+${delta}` : `${delta}`) : showAt,
+        )!;
+        infos[i].set(info);
+        this.ctx.register(li, info, { el: li });
+      });
+      const size = +at + Math.ceil(items.length / every) - 1 - previous;
+      this.ctx.register(gap, { delta: size, max: this.ctx.currentOffset + size - 1 });
+    };
+    place();
+    this.ctx.track(this, this.el, place);
+
+    items.forEach((li, i) => {
       li.classList.add('slidev-vclick-target', ...animations);
-      const state = stateOf(
-        this.ctx,
-        () => info,
-        () => this.hide(),
-      );
+      const state = stateOf(this.ctx, infos[i], () => this.hide());
       // The items are plain HTML, so we toggle their classes by hand.
       effect(
         () => {
@@ -70,13 +81,7 @@ export class SlideNgClicks implements OnInit, OnDestroy {
         },
         { injector: this.injector },
       );
-    }
-
-    // Slidev's "gap": reserve the rest of the clicks so later elements start after the list.
-    const size = +at + Math.ceil((index - 1) / every) - 1 - previous;
-    const gap = {};
-    this.keys.push(gap);
-    this.ctx.register(gap, { delta: size, max: this.ctx.currentOffset + size - 1 });
+    });
   }
 
   // What gets a click, as in Slidev's v-clicks: each child of the element; when the only child is a list, each item (and with

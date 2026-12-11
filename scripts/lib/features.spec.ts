@@ -1,4 +1,11 @@
-import { detectFeatures, detectLangs, hasMagicMove, hasMath } from './features.mjs';
+import {
+  detectFeatures,
+  detectLangs,
+  hasMagicMove,
+  hasMath,
+  hasMonaco,
+  hasTwoslash,
+} from './features.mjs';
 
 describe('detectLangs', () => {
   it('reads indented and tilde fences', () => {
@@ -44,5 +51,25 @@ describe('detectFeatures with the mode switches', () => {
   it('a <slide-ng-monaco> tag still needs Monaco', () => {
     const tag = [{ content: '<slide-ng-monaco packed="x"></slide-ng-monaco>' }];
     expect(detectFeatures(tag, { monaco: false }).monaco).toBe(true);
+  });
+});
+
+describe('feature words in indented and tilde fences', () => {
+  it('finds twoslash, magic-move and monaco in a list item and in a ~~~ fence', () => {
+    expect(hasTwoslash('- step\n\n  ```ts twoslash\n  const a = 1\n  ```\n')).toBe(true);
+    expect(hasTwoslash('~~~ts twoslash\nconst a = 1\n~~~')).toBe(true);
+    expect(hasMagicMove('- step\n\n  ````md magic-move\n  ```ts\n  a\n  ```\n  ````\n')).toBe(true);
+    expect(hasMonaco('- step\n\n  ```ts {monaco}\n  a\n  ```\n')).toBe(true);
+  });
+  it('does not find them in the body of another fence', () => {
+    expect(hasTwoslash('````md\n```ts twoslash\na\n```\n````')).toBe(false);
+    expect(hasMonaco('```md\n<<< ./a.ts {monaco}\n```')).toBe(false);
+  });
+});
+
+describe('detectFeatures: one slide at a time', () => {
+  it('finds the features of a slide that follows a slide with an unclosed fence', () => {
+    const slides = [{ content: '```ts\nnever closed' }, { content: '```ts twoslash\nx\n```' }];
+    expect(detectFeatures(slides).twoslash).toBe(true);
   });
 });

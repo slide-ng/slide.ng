@@ -2,6 +2,7 @@ name: Release
 
 # Publishes to npm. Either push a tag `v<version>`, or run it by hand from `main` (Actions > Release > Run workflow):
 # then the tag is made here, on the published commit, after the package is out.
+# If the package went out but the tag step failed, run it by hand again: it does not publish a version npm already has, and makes the tag.
 on:
   push:
     tags: ['v*']
@@ -51,7 +52,7 @@ jobs:
       - run: npm run build
       - run: npm test
 
-      - run: npm publish --provenance --access public
+      - run: sh .github/scripts/publish-once.sh
 
       - name: Tag the published commit
         if: github.event_name == 'workflow_dispatch'

@@ -111,13 +111,17 @@ export class Mermaid {
   private dark = inject(Dark);
   private setups = inject(MERMAID_SETUP);
   private rendererSetups = inject(MERMAID_RENDERER);
+  // Counts the drawings, so one that ends after a newer one started is dropped.
+  private runs = 0;
 
   constructor() {
     effect(async () => {
+      const run = ++this.runs;
       // Read every signal before the first await: only that part is watched for changes.
       const theme = this.theme() ?? (this.dark.isDark() ? 'dark' : 'default');
       const [packed, code, extra] = [this.packed(), this.code(), this.config()];
       const text = packed ? await unpack<string>(packed) : code;
+      if (run !== this.runs) return;
       // setup/mermaid.ts of the roots come first, the diagram's own options last.
       const config = {
         theme,
@@ -127,9 +131,11 @@ export class Mermaid {
       untracked(() => this.pending.set(true));
       try {
         const svg = await draw(text, config, await findRenderer(this.rendererSetups));
+        if (run !== this.runs) return;
         this.error.set('');
         this.drawn.set({ svg });
       } catch (e) {
+        if (run !== this.runs) return;
         console.warn(e);
         this.drawn.set(null);
         this.error.set(String(e));

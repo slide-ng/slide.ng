@@ -46,16 +46,25 @@ async function locate(ctx, no, deck = undefined, lang = undefined) {
   };
 }
 
-async function save(ctx, file, result) {
+// `before` is the text the edit was made from. The file is read again right before the write (no await between): a save
+// made by the person's editor in the meantime is not written over (409).
+async function save(ctx, file, before, result) {
   if (result.error) throw new HttpError(422, result.error);
   await assertNoWidening(ctx, file, result.text);
+  if (readFileSync(file, 'utf8') !== before)
+    throw new HttpError(409, 'slides.md changed while the edit was prepared, nothing was written');
   safeWrite(file, result.text);
 }
 
-/** A slide-ng-drag element was moved: write its new place. */
-export async function writeDrag(ctx, no, site, pos, lang) {
+/**
+ * A slide-ng-drag element was moved: write its new place. `base` is the slide's text as the page last read it (as for
+ * `writeSlide`); when the file has another text for slide `no` now, the site may be in another slide, so nothing is written (409).
+ */
+export async function writeDrag(ctx, no, site, pos, base, lang) {
   const { slide, file, text } = await locate(ctx, no, undefined, lang);
-  await save(ctx, file, dragEdit(text, slide, site, pos));
+  if (typeof base === 'string' && sourceOf(text, slide) !== base)
+    throw new HttpError(409, `slide ${no} changed in the file since the page read it`);
+  await save(ctx, file, text, dragEdit(text, slide, site, pos));
 }
 
 /** The raw markdown of a slide for the side editor. */
@@ -73,7 +82,7 @@ export async function writeSlide(ctx, no, raw, base, lang) {
   const { slide, file, text } = await locate(ctx, no, undefined, lang);
   if (typeof base === 'string' && sourceOf(text, slide) !== base)
     throw new HttpError(409, `slide ${no} changed in the file since the editor read it`);
-  await save(ctx, file, replaceSource(text, slide, raw));
+  await save(ctx, file, text, replaceSource(text, slide, raw));
 }
 
 /** The notes of all slides as written in the files ('' for none; null for a slide outside the project's files), for the notes editor. */
@@ -102,5 +111,5 @@ export async function writeNote(ctx, no, note, base, lang) {
   // A `-->` in the note is written `-- >` (replaceNote); a base that had one was written that way too.
   if (typeof base === 'string' && noteOf(raw) !== base.trim() && noteOf(raw) !== escapeNote(base))
     throw new HttpError(409, `the note of slide ${no} changed in the file since the page read it`);
-  await save(ctx, file, replaceSource(text, slide, replaceNote(raw, note)));
+  await save(ctx, file, text, replaceSource(text, slide, replaceNote(raw, note)));
 }

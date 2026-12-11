@@ -110,3 +110,21 @@ describe('isPosition', () => {
       expect(isPosition(p as string)).toBe(false);
   });
 });
+
+describe('findDragSites: code is not markup', () => {
+  const tag = '<slide-ng-drag pos="1,2,3,4">';
+  it('skips indented, tilde, quoted and 4-backtick fences', () => {
+    for (const md of [
+      `- a\n\n  \`\`\`html\n  ${tag}\n  \`\`\``,
+      `~~~html\n${tag}\n~~~`,
+      `> \`\`\`html\n> ${tag}\n> \`\`\``,
+      `\`\`\`\`md\n\`\`\`html\n${tag}\n\`\`\`\n\`\`\`\``,
+    ])
+      expect(findDragSites(md)).toEqual([]);
+  });
+  it('finds a site after a magic-move block', () => {
+    expect(
+      findDragSites(`\`\`\`\`md magic-move\n\`\`\`ts\na\n\`\`\`\n\`\`\`\`\n${tag}`),
+    ).toHaveLength(1);
+  });
+});

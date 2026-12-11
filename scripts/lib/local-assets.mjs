@@ -14,8 +14,9 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export const LOCAL_FOLDER = '_local';
 
+// The attributes of the layouts that hold a picture (`image:` and `background:` of the frontmatter) are included.
 const RELATIVE =
-  /(\s(?:src|poster|printPoster|href|data)=)(["'])(\.{1,2}\/[^"'#?]+)([#?][^"']*)?\2/g;
+  /(\s(?:src|poster|printPoster|href|data|image|background|backgroundImage)=)(["'])(\.{1,2}\/[^"'#?]+)([#?][^"']*)?\2/g;
 
 /**
  * Rewrites the relative addresses of `html` that name a file of the deck's folder. `ctx.file` is the markdown file of the slide,

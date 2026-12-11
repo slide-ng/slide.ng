@@ -20,6 +20,9 @@ export function printUrl({ origin, base = '/', routerMode, query, path = 'print'
  */
 export async function loadPrintPage(page, { url, dark, timeout, waitUntil, wait, warn }) {
   await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light', media: 'screen' });
+  // A hash router deck has one document for every batch (`#/print?range=1`, `#/print?range=2`): going from one to the next
+  // is no load, and the page would keep showing the first batch. Starting from a blank page makes each one a load.
+  await page.goto('about:blank');
   try {
     await page.goto(url, { waitUntil, timeout });
   } catch (e) {

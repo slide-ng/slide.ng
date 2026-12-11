@@ -3,10 +3,12 @@
 import { existsSync, readdirSync, statSync, watch } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 
-const inode = (path) => {
+// Which folder `path` is now: its inode number and birth time. A file system may give a new folder the number of a deleted
+// one (ext4 does, right after `rm -rf d && mkdir d`), but not its birth time. Null when there is no folder.
+const identity = (path) => {
   try {
     const s = statSync(path);
-    return s.isDirectory() ? s.ino : null;
+    return s.isDirectory() ? `${s.ino}:${s.birthtimeMs}` : null;
   } catch {
     return null;
   }
@@ -23,7 +25,7 @@ const inode = (path) => {
  */
 export function watchFolder(dir, onEvent, { tree = false } = {}) {
   const watchers = new Map(); // folder -> its watcher
-  let ino = null; // the folder `dir` is now (a deleted and made again folder is another one)
+  let id = null; // the identity of the folder `dir` is now (a deleted and made again folder is another one)
   let waiting = null; // the watch on a folder above while `dir` is missing
   let closed = false;
 
@@ -36,10 +38,10 @@ export function watchFolder(dir, onEvent, { tree = false } = {}) {
     let w;
     try {
       w = watch(d, (_, name) => {
-        if (inode(dir) !== ino) return lost();
+        if (identity(dir) !== id) return lost();
         if (name && tree) {
           const p = join(d, String(name));
-          inode(p) !== null ? add(p) : drop(p);
+          identity(p) !== null ? add(p) : drop(p);
         }
         onEvent(d, name ? String(name) : null);
       });
@@ -72,9 +74,9 @@ export function watchFolder(dir, onEvent, { tree = false } = {}) {
   };
   const wait = () => {
     const above = nearest();
-    const aboveIno = inode(above);
+    const aboveId = identity(above);
     const retry = () => {
-      if (inode(dir) === null && nearest() === above && inode(above) === aboveIno) return;
+      if (identity(dir) === null && nearest() === above && identity(above) === aboveId) return;
       waiting?.close();
       waiting = null;
       start(true);
@@ -96,8 +98,8 @@ export function watchFolder(dir, onEvent, { tree = false } = {}) {
   };
   const start = (again) => {
     if (closed) return;
-    ino = inode(dir);
-    if (ino === null) return wait();
+    id = identity(dir);
+    if (id === null) return wait();
     add(dir);
     if (again) onEvent(dir, null);
   };

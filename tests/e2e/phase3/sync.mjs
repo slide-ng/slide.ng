@@ -5,6 +5,7 @@ export async function run({ t, open, press, hud, until, windowGroup }) {
     until(page, (x) => document.querySelector('#hud')?.innerText.trim() === x, text);
   const viewer = await open('/1', undefined, undefined, group);
   const other = await open('/1', undefined, undefined, group);
+  const entries = await viewer.evaluate(() => history.length);
 
   // The other window plays the presenter: it sends a message like a presenter page does.
   await other.evaluate(() => {
@@ -27,7 +28,8 @@ export async function run({ t, open, press, hud, until, windowGroup }) {
   );
   t.ok(
     'the address changed without a new history entry',
-    new URL(viewer.url()).pathname === '/2' && (await viewer.evaluate(() => history.length)) <= 3,
+    new URL(viewer.url()).pathname === '/2' &&
+      (await viewer.evaluate(() => history.length)) === entries,
   );
 
   await other.evaluate(() => {

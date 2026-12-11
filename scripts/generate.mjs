@@ -1,18 +1,19 @@
 // Reads slides.md and writes one Angular component per slide into
 // src/slides/generated/, plus an index.ts and uno.css (the CSS for the class names in use). Usage: node scripts/generate.mjs [--watch]
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { coalesce } from './lib/coalesce.mjs';
 import { watchFolder } from './lib/watch-folder.mjs';
 import { offerInstall } from './lib/install-root.mjs';
 import { parseDeck } from './lib/parse-deck.mjs';
-import { configFiles } from './lib/deck-config.mjs';
+import { createWatchSet, deckFiles, rootFolders } from './lib/watch-set.mjs';
 import { RootNotFoundError } from './lib/roots.mjs';
 import { copyLocalAssets } from './lib/local-assets.mjs';
 import { checkToolDir } from './lib/tool-dir.mjs';
 import { ROOT_FOLDERS } from './lib/roots.mjs';
 import { slideName, slideSources, sourcePathsModule } from './lib/emit.mjs';
 import { indexSource } from './lib/index-source.mjs';
+import { generatedFrom } from './lib/source-header.mjs';
 import { layoutName } from './lib/layouts.mjs';
 import { attributifyOn, makeCss, tsFiles } from './lib/make-css.mjs';
 import { slideStyleDirectives } from './lib/uno-directives.mjs';
@@ -54,6 +55,14 @@ const INPUT = process.env.SLIDES_FILE ?? 'slides.md';
 const OUT = 'src/slides/generated/';
 
 const WATCH = process.argv.includes('--watch');
+
+// What the dev server watches (lib/watch-set.mjs). A run adds what it has read as soon as it has read it, so that a run that
+// fails, or a file saved while it still runs, is not lost.
+let watching = null;
+const parseOptions = () => ({
+  theme: THEME,
+  onRead: ({ files, missing }) => watching?.add({ files: [...files, ...missing] }),
+});
 
 // What the dev server's banner says (dev/problem-banner.ts): `lastGood` when the slides on screen are the last good ones.
 const writeProblem = (text, lastGood) =>
@@ -110,11 +119,11 @@ function writeIndexHtml(deck, base, dev) {
 let deckRead = false;
 async function readDeck() {
   try {
-    return await parseDeck(INPUT, undefined, { theme: THEME });
+    return await parseDeck(INPUT, undefined, parseOptions());
   } catch (e) {
     if (!(e instanceof RootNotFoundError) || deckRead || WATCH) throw e;
     if (!(await offerInstall(e, dirname(resolve(INPUT))))) throw e;
-    return parseDeck(INPUT, undefined, { theme: THEME });
+    return parseDeck(INPUT, undefined, parseOptions());
   }
 }
 
@@ -138,7 +147,7 @@ async function readTranslations(deck, languages) {
   const base = baseHeadmatter(deck.ownHeadmatter);
   const translations = [];
   for (const { lang, file } of languages.slice(1)) {
-    const t = await parseDeck(file, undefined, { theme: THEME, base });
+    const t = await parseDeck(file, undefined, { ...parseOptions(), base });
     t.lang = t.headmatter.lang = lang;
     t.problems.forEach((p) => console.warn(`[slides] ${lang}: ${p}`));
     translations.push(t);
@@ -148,8 +157,10 @@ async function readTranslations(deck, languages) {
 
 async function generate() {
   snippetFiles.clear();
+  watching?.add({ files: deckFiles(dirname(resolve(INPUT))) });
   const deck = await readDeck();
   deckRead = true;
+  watching?.add({ folders: rootFolders(deck.roots) });
   const build = buildOptions();
   deck.problems.forEach((p) => console.warn(`[slides] ${p}`));
   const warn = (m) => console.warn(`[slides] ${m}`);
@@ -253,7 +264,6 @@ async function generate() {
         'public',
       ),
   );
-  for (const f of readdirSync(OUT)) if (!wanted.has(f)) rmSync(OUT + f, { recursive: true });
   resetMonacoWriteTargets();
   deck.localAssets = new Set();
   // `@apply` and `--uno:` in the slides' <style> blocks (lib/uno-directives.mjs).
@@ -289,7 +299,7 @@ async function generate() {
     `${OUT}source-paths.ts`,
     sourcePathsModule(
       dev ? Object.fromEntries(deck.roots.map((r) => [r.id, r.dir])) : {},
-      dev ? sources.map((s) => /^\/\/ GENERATED from (\S+)/.exec(s)?.[1] ?? '') : [],
+      dev ? sources.map((s) => generatedFrom(s) ?? '') : [],
     ),
   );
   copyLocalAssets(deck.root, deck.localAssets, `${OUT}local-assets`);
@@ -322,6 +332,8 @@ async function generate() {
       ),
     );
   }
+  // Slides that are gone and other stale files go last: until index.ts is written it still imports them.
+  for (const f of readdirSync(OUT)) if (!wanted.has(f)) rmSync(OUT + f, { recursive: true });
   // The dev server shows a generator error in the page (dev/problem-banner.ts); a good run clears it. Slides that could not be
   // imported (a missing `src:` file) are named there too, while the rest of the deck is shown.
   const importProblems = [deck, ...translations].flatMap((d) => d.importProblems);
@@ -348,32 +360,25 @@ async function generate() {
   console.log(
     `[slides] generated ${deck.slides.length} ${deck.slides.length === 1 ? 'slide' : 'slides'}${languages ? ` in ${languages.length} languages (${languages.map((l) => l.lang).join(', ')})` : ''}`,
   );
-  // A file a {monaco-write} editor saves to is not watched: the editor shows it already, and a regeneration on each save would
-  // take the focus from the editor while the speaker types.
-  const written = new Set(Object.values(monacoWriteTargets()).map((p) => resolve(deck.root, p)));
-  const snippets = [...snippetFiles].filter((f) => !written.has(f));
-  // The deck's index.html and config file are watched even before they exist, so that adding one shows up (themes are
-  // watched whole).
-  const indexFile = join(deck.root, 'index.html');
-  return {
-    files: [
-      ...deck.files,
-      ...configFiles(deck.root),
-      ...deck.missing,
-      ...translations.flatMap((t) => [...t.files, ...t.missing]),
-      ...snippets,
-      indexFile,
-    ],
-    folders: rootFolders(deck.roots),
-  };
+  // The files that were read are watched already (the deck's `onRead`); the snippets are known only now.
+  const toWatch = { files: watchedSnippets(deck.root), folders: rootFolders(deck.roots) };
+  watching?.add(toWatch);
+  return toWatch;
 }
 
-// What to watch for the roots: a theme or addon folder as a whole, and only the known folders of the deck's own folder
-// (the rest of it is the deck's files, `node_modules` and so on). A known folder that is not there yet is watched for too.
-const rootFolders = (roots) =>
-  roots
-    .filter((r) => r.dir)
-    .flatMap((r) => (r.kind === 'deck' ? ROOT_FOLDERS.map((f) => join(r.dir, f)) : [r.dir]));
+// A file a {monaco-write} editor saves to is not watched: the editor shows it already, and a regeneration on each save would
+// take the focus from the editor while the speaker types.
+function watchedSnippets(root) {
+  const written = new Set(Object.values(monacoWriteTargets()).map((p) => resolve(root, p)));
+  return [...snippetFiles].filter((f) => !written.has(f));
+}
+
+// A file saved while the first run still goes asks for one more run, when the watching has started.
+let changedDuringFirstRun = false;
+let onChange = () => {
+  changedDuringFirstRun = true;
+};
+if (WATCH) watching = createWatchSet(watchFolder, () => onChange());
 
 // A failed first run prints its message, not Node's stack trace (SLIDE_NG_DEBUG=1 shows the stack).
 let first;
@@ -383,48 +388,27 @@ try {
   console.error(`[slides] ${process.env.SLIDE_NG_DEBUG ? e.stack : e.message}`);
   process.exit(1);
 }
-const { files, folders } = first;
 if (WATCH) {
   let timer;
-  const watched = new Set();
   // Runs never overlap: generating uses shared state, and a change during a run asks for one more run.
   const regenerate = coalesce(() =>
-    generate()
-      .then(watchAll)
-      .catch((e) => {
-        // The same form as a failed first run: `[slides] slide N: ...`.
-        console.error(`[slides] ${process.env.SLIDE_NG_DEBUG ? e.stack : e.message}`);
-        writeProblem(e.message, true);
-      }),
+    generate().catch((e) => {
+      // The same form as a failed first run: `[slides] slide N: ...`.
+      console.error(`[slides] ${process.env.SLIDE_NG_DEBUG ? e.stack : e.message}`);
+      writeProblem(e.message, true);
+      watching.add({ files: watchedSnippets(dirname(resolve(INPUT))) });
+    }),
   );
   // Editors save in bursts; wait a moment so we generate once.
-  const onChange = () => {
+  onChange = () => {
     clearTimeout(timer);
     timer = setTimeout(regenerate, 100);
   };
-  // The entry file, every file it imports with `src:` or `<<<`, and the folders of themes and addons. A file is watched through
-  // its folder: an editor that saves by writing a new file and renaming it over the old one ends a watch on the file itself.
-  // Folders are watched one by one (lib/watch-folder.mjs), and again after one is deleted and made again.
-  const names = new Map(); // folder -> the file names wanted in it
-  const watchAll = ({ files, folders }) => {
-    for (const f of files) {
-      const dir = dirname(f);
-      if (!names.has(dir)) {
-        names.set(dir, new Set());
-        watchFolder(dir, (_, name) => {
-          if (!name || names.get(dir).has(name)) onChange();
-        });
-      }
-      names.get(dir).add(basename(f));
-    }
-    for (const d of folders)
-      if (!watched.has(d)) (watched.add(d), watchFolder(d, onChange, { tree: true }));
-  };
-  watchAll({ files, folders });
+  if (changedDuringFirstRun) onChange();
   watchFolder('src/app', onChange, { tree: true }); // layouts may use new class names
   // In the author's words: the deck's own folders and its themes. src/app (the app itself) only matters when slide.ng is
   // worked on from its own checkout, not in an installed package.
-  const themes = folders.some((f) => !ROOT_FOLDERS.some((name) => basename(f) === name))
+  const themes = first.folders.some((f) => !ROOT_FOLDERS.some((name) => basename(f) === name))
     ? ' and its theme folders'
     : '';
   const app = /[\\/]node_modules[\\/]/.test(import.meta.dirname) ? '' : ', and src/app';

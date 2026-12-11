@@ -5,7 +5,7 @@ description: Export flags and the export block in the headmatter
 
 # Export options
 
-Command line wins over the headmatter `export:` block, which wins over defaults.
+Command line wins over the headmatter `export:` block, which wins over defaults. A flag that was not given leaves the deck's value. `timeout`, `wait` and `waitUntil` also apply to `slide-ng build --download` and the Open Graph picture.
 
 | flag                                                           | headmatter key   | default                                      |
 | -------------------------------------------------------------- | ---------------- | -------------------------------------------- |

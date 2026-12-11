@@ -35,13 +35,17 @@ export class SlideNgDrag implements Extract<DragTarget, { kind: 'box' }> {
     // The place written in the slide (or chosen in this session) -> the box.
     effect(() => {
       const text =
-        this.state.savedPos(this.slideNo, this.site()) ?? resolvePos(this.slideNo, this.text());
+        this.state.savedPos(this.slideNo, this.site(), this.text()) ??
+        resolvePos(this.slideNo, this.text());
       const box = parseBox(text);
       if (box) this.value.set(box);
       this.placed = !!box;
     });
     effect(() => this.apply(this.value()));
-    if (this.editable) this.el.style.cursor = 'move';
+    if (this.editable) {
+      this.el.style.cursor = 'move';
+      this.state.watch(this.slideNo);
+    }
   }
 
   private apply(b: Box) {
@@ -99,6 +103,6 @@ export class SlideNgDrag implements Extract<DragTarget, { kind: 'box' }> {
   }
 
   commit() {
-    this.state.save(this.slideNo, this.site(), formatBox(this.value(), 'plain'));
+    this.state.save(this.slideNo, this.site(), formatBox(this.value(), 'plain'), this.text());
   }
 }

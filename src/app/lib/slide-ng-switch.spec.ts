@@ -140,3 +140,47 @@ describe('slide-ng-switch with a custom transition name', () => {
     expect(a.classList).toContain('slidev-vclick-display-none');
   });
 });
+
+@Component({
+  imports: [SlideNgSwitch],
+  providers: [
+    ClicksContext,
+    // The slide was reached going back; the switch's own clicks have their own direction.
+    { provide: Nav, useValue: { direction: () => -1 } },
+    { provide: RENDER_CONTEXT, useValue: 'slide' },
+  ],
+  template: `<slide-ng-switch transition="slide-left"
+    ><div id="a" at="1">a</div>
+    <div id="b" at="2">b</div></slide-ng-switch
+  >`,
+})
+class SlideLeftSlide {}
+
+describe('slide-ng-switch direction', () => {
+  it('a click forward uses the forward name of the pair and a click back the backward name', async () => {
+    const entering: string[] = [];
+    const animate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function (
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+    ) {
+      if (Array.isArray(keyframes) && keyframes.some((k) => 'translate' in k))
+        entering.push(String((keyframes[0] as Keyframe)['translate']));
+      return { finished: Promise.resolve(), cancel() {}, set onfinish(_f: unknown) {} } as never;
+    };
+    try {
+      const fixture = TestBed.createComponent(SlideLeftSlide);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const ctx = fixture.debugElement.injector.get(ClicksContext);
+      for (const click of [1, 2, 1]) {
+        ctx.setCurrent(click);
+        fixture.detectChanges();
+      }
+      // click 1 shows `a` (forward), 2 shows `b` and hides `a` (forward), back to 1 shows `a` and hides `b` (backward).
+      expect(entering.filter((t) => t === '100% 0').length).toBeGreaterThan(0);
+      expect(entering.at(-1)).toBe('-100% 0');
+    } finally {
+      HTMLElement.prototype.animate = animate;
+    }
+  });
+});

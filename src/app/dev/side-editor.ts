@@ -51,6 +51,7 @@ export class SideEditor {
   });
   protected status = signal<Status>('loading');
   private timer?: ReturnType<typeof setTimeout>;
+  private writing?: Promise<number>; // the save that is on its way: the next one waits for it
   private loadedNo = 0;
   private base = ''; // the slide's text as the file had it when it was last read or saved here
   private area = viewChild<ElementRef<HTMLTextAreaElement>>('area');
@@ -132,7 +133,11 @@ export class SideEditor {
     await this.flush();
     this.status.set('loading');
     const got = await this.api.get<{ raw: string }>(`/slides/${no}/source`);
-    if (this.nav.no() !== no) return; // moved on while waiting
+    if (this.nav.no() !== no) {
+      // Back on the slide that is shown: the answer for the other one is dropped, so read this one again.
+      if (this.nav.no() === this.loadedNo) void this.load(this.loadedNo);
+      return; // moved on while waiting
+    }
     this.loadedNo = no;
     this.base = got?.raw ?? '';
     this.text.set(got?.raw ?? '');
@@ -172,15 +177,29 @@ export class SideEditor {
   }
 
   private async flush() {
+    // One save at a time: the next one is sent with the base the last one left.
+    while (this.writing) await this.writing;
     if (this.timer === undefined) return;
     clearTimeout(this.timer);
     this.timer = undefined;
     const raw = this.text();
-    const status = await this.api.request('PUT', `/slides/${this.loadedNo}/source`, {
-      raw,
-      base: this.base,
-    });
-    if (status === 200) this.base = raw;
+    const base = this.base;
+    this.writing = (async () => {
+      const status = await this.api.request('PUT', `/slides/${this.loadedNo}/source`, {
+        raw,
+        base,
+      });
+      if (status === 200) this.base = raw;
+      return status;
+    })();
+    let status: number;
+    try {
+      status = await this.writing;
+    } finally {
+      this.writing = undefined;
+    }
+    // Not "saved" while a newer change is waiting for its turn.
+    if (status === 200 && this.timer !== undefined) return;
     this.status.set(status === 200 ? 'saved' : status === 409 ? 'conflict' : 'error');
   }
 }

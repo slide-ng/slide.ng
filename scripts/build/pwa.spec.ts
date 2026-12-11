@@ -46,7 +46,7 @@ describe('manifestJson', () => {
 describe('serviceWorkerSource', () => {
   it('lists the files and names the cache', () => {
     const text = serviceWorkerSource(['index.html', 'a/b.js'], 'v1');
-    expect(text).toContain("'slide-ng-v1'");
+    expect(text).toContain("PREFIX + 'v1'");
     expect(text).toContain('["index.html","a/b.js"]');
     expect(() => new Function(text)).not.toThrow(); // it is valid JavaScript
   });
@@ -54,6 +54,86 @@ describe('serviceWorkerSource', () => {
     expect(serviceWorkerSource(['img dir/plan #1.png'], 'v1')).toContain(
       '["img%20dir/plan%20%231.png"]',
     );
+  });
+});
+
+// Runs the worker text against a fake CacheStorage that, like the browser's, is shared by every deck of an origin.
+type Listener = (event: { waitUntil(p: Promise<unknown>): void; request?: unknown }) => void;
+function runWorker(source: string, scope: string, store: Map<string, Map<string, unknown>>) {
+  const listeners: Record<string, Listener> = {};
+  const self = {
+    registration: { scope },
+    clients: { claim: () => Promise.resolve() },
+    skipWaiting: () => Promise.resolve(),
+    addEventListener: (type: string, fn: Listener) => (listeners[type] = fn),
+  };
+  const added: { url: string; cache: string }[] = [];
+  const caches = {
+    keys: () => Promise.resolve([...store.keys()]),
+    delete: (name: string) => Promise.resolve(store.delete(name)),
+    match: () => Promise.resolve(undefined),
+    open: (name: string) => {
+      if (!store.has(name)) store.set(name, new Map());
+      return Promise.resolve({
+        addAll: (requests: { url: string; cache: string }[]) => {
+          added.push(...requests);
+          return Promise.resolve();
+        },
+      });
+    },
+  };
+  class Request {
+    constructor(
+      public url: string,
+      init: { cache?: string } = {},
+    ) {
+      this.cache = init.cache ?? 'default';
+    }
+    cache: string;
+  }
+  new Function('self', 'caches', 'Request', source)(self, caches, Request);
+  const fire = async (type: string) => {
+    let work: Promise<unknown> = Promise.resolve();
+    listeners[type]({ waitUntil: (p) => (work = p) });
+    await work;
+  };
+  return { fire, added };
+}
+
+describe('the worker as the browser runs it', () => {
+  const source = (version: string) => serviceWorkerSource(['index.html', 'main.js'], version);
+  it('keeps the offline cache of another deck on the same origin', async () => {
+    const store = new Map<string, Map<string, unknown>>();
+    const a = runWorker(source('aaa'), 'https://x.test/a/', store);
+    const b = runWorker(source('bbb'), 'https://x.test/b/', store);
+    await a.fire('install');
+    await a.fire('activate');
+    await b.fire('install');
+    await b.fire('activate');
+    expect(store.size).toBe(2);
+  });
+  it('drops the older cache of its own deck', async () => {
+    const store = new Map<string, Map<string, unknown>>();
+    await runWorker(source('old'), 'https://x.test/a/', store).fire('install');
+    const next = runWorker(source('new'), 'https://x.test/a/', store);
+    await next.fire('install');
+    await next.fire('activate');
+    expect(store.size).toBe(1);
+  });
+  it('does not mistake a deck below another for the same deck', async () => {
+    const store = new Map<string, Map<string, unknown>>();
+    const outer = runWorker(source('one'), 'https://x.test/a/', store);
+    const inner = runWorker(source('two'), 'https://x.test/a/b/', store);
+    await outer.fire('install');
+    await inner.fire('install');
+    await inner.fire('activate');
+    expect(store.size).toBe(2);
+  });
+  it('reads every file from the network, not from the HTTP cache', async () => {
+    const worker = runWorker(source('v'), 'https://x.test/a/', new Map());
+    await worker.fire('install');
+    expect(worker.added.map((r) => r.url)).toEqual(['index.html', 'main.js']);
+    expect(worker.added.every((r) => r.cache === 'reload')).toBe(true);
   });
 });
 
@@ -96,16 +176,16 @@ describe('writePwa', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slide-ng-pwa-'));
     writeFileSync(join(dir, 'index.html'), 'a');
     writePwa(dir, {});
-    const first = /slide-ng-(\w+)'/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))![1];
+    const first = /PREFIX \+ '(\w+)'/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))![1];
     writeFileSync(join(dir, 'index.html'), 'a longer file');
     writePwa(dir, {});
-    expect(/slide-ng-(\w+)'/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))![1]).not.toBe(first);
+    expect(/PREFIX \+ '(\w+)'/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))![1]).not.toBe(first);
   });
   it('changes the cache name when a file changes without changing its length', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slide-ng-pwa-'));
     writeFileSync(join(dir, 'main.js'), 'if (a > 1) go();');
     writePwa(dir, {});
-    const version = () => /slide-ng-(\w+)'/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))![1];
+    const version = () => /PREFIX \+ '(\w+)'/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))![1];
     const first = version();
     writePwa(dir, {});
     expect(version()).toBe(first); // the same files give the same name

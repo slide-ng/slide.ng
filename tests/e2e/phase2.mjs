@@ -1,20 +1,10 @@
 // `npm run test:e2e` (third part): builds tests/e2e/phase2/slides.md (code and content features)
 // and checks it in a real browser. The topic files in phase2/ do the checking.
-import { execSync } from 'node:child_process';
 import { launch, reporter, serve } from './browser.mjs';
+import { buildDecks } from './deck.mjs';
 import { makeContext } from './helpers.mjs';
 
-const ng = 'node node_modules/@angular/cli/bin/ng.js build --output-path dist/phase2';
-if (!process.env.SKIP_BUILD) {
-  try {
-    execSync(`node scripts/generate.mjs && ${ng}`, {
-      stdio: 'inherit',
-      env: { ...process.env, SLIDES_FILE: 'tests/e2e/phase2/slides.md' },
-    });
-  } finally {
-    execSync('node scripts/generate.mjs', { stdio: 'ignore' }); // put the generated files of the normal deck back
-  }
-}
+await buildDecks([['phase2', 'tests/e2e/phase2/slides.md']]);
 // The deck's `plantUmlServer` is /plantuml on this same server; answer it with a tiny picture, so no network is needed.
 const tinySvg =
   '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="teal"/></svg>';

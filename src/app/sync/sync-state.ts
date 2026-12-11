@@ -4,6 +4,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { storedSignal } from '../lib/stored-signal';
 import {
+  CONCURRENT_MS,
   DrawingsState,
   SharedState,
   cleanDrawings,
@@ -76,12 +77,23 @@ export class SyncState {
     });
   }
 
+  /** The stamp of a change of the deck browser's address. A change made after seeing another window's change is later than it
+   *  by more than CONCURRENT_MS, so it wins on every side whatever the ids; changes made without seeing each other are within
+   *  that time and are ordered by id. */
+  private browserStamp(sentAt: number) {
+    const { browserAt = 0, browserBy } = this.shared();
+    const seen = browserBy && browserBy !== this.id ? browserAt + CONCURRENT_MS + 1 : 0;
+    return { browserAt: Math.max(sentAt, seen), browserBy: this.id };
+  }
+
   /** Change the shared state here and tell the others. A timer and a move go with this device's clock (`sentAt`, see
    *  cleanShared). */
   patchShared(patch: Partial<SharedState>) {
-    this.shared.update((s) => ({ ...s, ...patch }));
     const sentAt = Date.now();
+    if (patch.browser !== undefined) patch = { ...patch, ...this.browserStamp(sentAt) };
+    this.shared.update((s) => ({ ...s, ...patch }));
     const out: Record<string, unknown> = { ...patch };
+    if (patch.browserAt) out['sentAt'] = sentAt;
     if (patch.timer) out['timer'] = { ...patch.timer, sentAt };
     if (patch.lastUpdate) {
       out['lastUpdate'] = { ...patch.lastUpdate, sentAt };

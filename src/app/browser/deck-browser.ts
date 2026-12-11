@@ -30,6 +30,8 @@ export interface OpenTab {
   framable: boolean | null;
   loaded: boolean;
   rev: number;
+  /** Counts the navigations the tab started itself; every one gets a new frame, which carries the number (see receive). */
+  nav: number;
 }
 
 export type BackgroundKind = 'none' | 'plain' | 'solid' | 'gradient' | 'image';
@@ -138,7 +140,6 @@ export class DeckBrowser {
   private dev = inject(DevApi);
   private sync = inject(SyncState);
   private nextId = 1;
-  private pending = new Map<number, string>();
   private origins = new Map<number, string>();
   private chosen = new Set<string>();
   private fromPages = new Set<string>();
@@ -341,6 +342,8 @@ export class DeckBrowser {
       icon: siteIcon(url),
       history,
       index: history.length - 1,
+      src: '',
+      nav: tab.nav + 1,
       framable: null,
       loaded: false,
     });
@@ -481,15 +484,11 @@ export class DeckBrowser {
       url,
       name: url ? tabTitle(url) : '',
       icon: url ? siteIcon(url) : '',
+      src: '',
+      nav: tab.nav + 1,
+      framable: null,
+      loaded: false,
     });
-    if (!url) {
-      this.patch(tab.id, { src: '', framable: null, loaded: false });
-      return;
-    }
-    this.pending.set(tab.id, url);
-    const frame = this.frame(tab.id);
-    if (this.proxy() && frame && this.post(tab.id, frame, { type: 'go', url })) return;
-    this.patch(tab.id, { framable: null, loaded: false });
     this.load(tab.id);
   }
 
@@ -500,6 +499,7 @@ export class DeckBrowser {
     )?.slideNgWeb;
     if (!proxy || !message || !isProxyOrigin(e.origin, proxy)) return;
     const tab = this.tabs().find((t) => this.frame(t.id)?.contentWindow === e.source);
+    if (tab && this.frame(tab.id)?.dataset['nav'] !== String(tab.nav)) return; // from a page the tab has left
     if (tab && message.type === 'escape') {
       if (tab.id === this.activeId()) this.hide();
       return;
@@ -518,14 +518,18 @@ export class DeckBrowser {
     const samePage = tab.url === url;
     const name = title || (samePage && tab.name ? tab.name : tabTitle(url));
     const icon = webAddress(message.icon) ?? (samePage && tab.icon ? tab.icon : siteIcon(url));
-    if (this.pending.get(tab.id) === url || tab.url === url) {
-      this.pending.delete(tab.id);
+    if (tab.url === url) {
       this.patch(tab.id, { name, icon });
     } else {
       const history = [...tab.history.slice(0, tab.index + 1), url];
       this.patch(tab.id, { url, name, icon, history, index: history.length - 1 });
     }
     this.remember({ name, url, icon });
+  }
+
+  /** An address the person typed: the proxy may open it even when a page reported it first. */
+  allow(url: string) {
+    this.chosen.add(url);
   }
 
   private choose(url: string) {
@@ -542,6 +546,10 @@ export class DeckBrowser {
     this.patch(id, { loaded: true });
     void this.webProxy().then(async (proxy) => {
       const origin = new URL(tab.url).origin;
+      if (proxy && origin.includes('[')) {
+        this.patch(id, { framable: false });
+        return;
+      }
       if (proxy && this.chosen.delete(tab.url) && !this.reachable.has(origin))
         if (await this.dev.send('POST', '/web-proxy/open', { url: tab.url }))
           this.reachable.add(origin);
@@ -584,7 +592,7 @@ export class DeckBrowser {
     return document.querySelector<HTMLIFrameElement>(`iframe.deck-browser-frame[data-tab="${id}"]`);
   }
 
-  private post(id: number, frame: HTMLIFrameElement, command: { type: string; url?: string }) {
+  private post(id: number, frame: HTMLIFrameElement, command: { type: string }) {
     const origin = this.origins.get(id);
     if (!origin || !frame.contentWindow) return false;
     frame.contentWindow.postMessage({ slideNgWeb: command }, origin);
@@ -607,6 +615,7 @@ export class DeckBrowser {
       framable: null,
       loaded: false,
       rev: 0,
+      nav: 0,
     };
   }
 }

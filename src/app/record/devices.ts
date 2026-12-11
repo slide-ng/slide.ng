@@ -58,6 +58,7 @@ export class Devices {
       this.stream.set(stream);
       await this.refresh(); // device names are only known after permission
     } catch (e) {
+      if (ticket !== this.ticket) return;
       this.error.set(e instanceof Error ? e.message : 'camera not available');
       this.cameraOn.set(false);
     }
