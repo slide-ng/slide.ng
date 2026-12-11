@@ -249,17 +249,19 @@ export async function run({ t, open, press, pathOf, style, base, browser, newPag
       (await page.locator('#context-menu').count()) === 0,
     `${walk.join('|')} ${pathOf(page)}`,
   );
-  await page.locator('#nav-next').focus();
-  await press(page, 'Shift+F10');
-  const fromKeys = await focusName();
-  await press(page, 'Escape');
-  t.ok(
-    'Shift+F10 opens the context menu on its first item, and Escape gives the focus back',
-    fromKeys === 'Previous Click' &&
-      (await page.locator('#context-menu').count()) === 0 &&
-      (await page.evaluate(() => document.activeElement?.id)) === 'nav-next',
-    `${fromKeys} ${await focusName()}`,
-  );
+  for (const key of ['Shift+F10', 'ContextMenu']) {
+    await page.locator('#nav-next').focus();
+    await press(page, key);
+    const fromKeys = await focusName();
+    await press(page, 'Escape');
+    t.ok(
+      `${key} opens the context menu on its first item, and Escape gives the focus back`,
+      fromKeys === 'Previous Click' &&
+        (await page.locator('#context-menu').count()) === 0 &&
+        (await page.evaluate(() => document.activeElement?.id)) === 'nav-next',
+      `${fromKeys} ${await focusName()}`,
+    );
+  }
   await page.evaluate(() => document.activeElement?.blur());
   await page.mouse.click(400, 300, { button: 'right' });
   await page.waitForTimeout(200);
