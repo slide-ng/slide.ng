@@ -525,9 +525,9 @@ setup file, a theme file) next to the samples of the same page. Fragments that c
       "sources": {
         "docs/PARITY.md": "c832458f1c2ed184eb645066f1145fd87b5e0e299c19fcde6087a3059dd715ee",
         "docs/STATUS.md": "5a4b687327d488cfb60fe7ff2ab1f89e083efe1baac4040f3a6f4c0e9aba1332",
-        "package.json": "7cc36eca2e8899d337e35e6e13ce9a0d13b83a52339a1f9ae1e0319bb82aecca"
+        "package.json": "694bc3b706b506a9f6695ae3e63acfa223120decb0fbed0a9954e985bb802d15"
       },
-      "hash": "a669f6a12df5613aab138e7eecf99244d3c03fd8768c13d4bb5f20d910897088"
+      "hash": "2145bc911340cad27408407eeeb3bc40030e29002e671bb15a3e3c2afcfa766a"
     },
     "references/offline-checklist.md": {
       "sources": {

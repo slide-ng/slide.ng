@@ -10,8 +10,7 @@ import { background } from 'slide-ng/layouts/background';
     '[class.paper-photo]': 'photo()',
   },
   template: `<div class="paper-masthead">
-      <span>{{ issue() }}</span
-      ><span>{{ date() }}</span>
+      <span>{{ issue() }}</span><span>{{ date() }}</span>
     </div>
     <div class="paper-cover-body"><ng-content /></div>
     <div class="paper-rule"></div>`,
