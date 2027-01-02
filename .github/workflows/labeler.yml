@@ -1,8 +1,9 @@
 name: Labeler
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
 
 permissions:
   contents: read
@@ -10,8 +11,26 @@ permissions:
 
 jobs:
   label:
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Reads .github/labeler.yml. It never checks out or runs the pull request's code.
+      # Fork runs can have an empty pull_requests list. Match live GitHub
+      # metadata only. Never check out the branch or download CI artifacts.
+      - name: Find the open pull request for this revision
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.id }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" |
+            jq -sr '[.[][] | select(.state == "open" and .base.repo.full_name == env.GITHUB_REPOSITORY
+              and .head.sha == env.HEAD_SHA and .head.ref == env.HEAD_BRANCH
+              and (.head.repo.id | tostring) == env.HEAD_REPO) | .number] | join(",") | "numbers=\(.)"' >> "$GITHUB_OUTPUT"
+
       - uses: actions/labeler@v7
+        if: steps.pr.outputs.numbers != ''
+        with:
+          pr-number: ${{ steps.pr.outputs.numbers }}
