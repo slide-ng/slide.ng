@@ -26,7 +26,7 @@ function atomicSave(file: string, text: string) {
 describe('watchFolder', () => {
   let close = () => {};
   afterEach(() => close());
-  const start = (dir: string, tree: boolean) => {
+  const start = async (dir: string, tree: boolean) => {
     const seen: string[] = [];
     close = watchFolder(
       dir,
@@ -35,6 +35,8 @@ describe('watchFolder', () => {
         tree,
       },
     ).close;
+    // Allow macOS to register the FSEvents stream before the first mutation.
+    if (process.platform === 'darwin') await sleep(150);
     return seen;
   };
 
@@ -43,7 +45,7 @@ describe('watchFolder', () => {
     mkdirSync(join(dir, 'components'));
     const file = join(dir, 'components/card.ts');
     writeFileSync(file, 'a');
-    const seen = start(dir, true);
+    const seen = await start(dir, true);
     atomicSave(file, 'b');
     expect(await waitFor(seen, 'components/card.ts')).toBe(true);
     await sleep(150);
@@ -59,7 +61,7 @@ describe('watchFolder', () => {
 
   it('watches a folder made after the start', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'watch-'));
-    const seen = start(dir, true);
+    const seen = await start(dir, true);
     mkdirSync(join(dir, 'layouts'));
     await sleep(150);
     writeFileSync(join(dir, 'layouts/cover.ts'), 'a');
@@ -71,7 +73,7 @@ describe('watchFolder', () => {
     const dir = join(parent, 'pages/sub');
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'part.md'), 'a');
-    const seen = start(dir, false);
+    const seen = await start(dir, false);
     rmSync(join(parent, 'pages'), { recursive: true });
     await sleep(200);
     mkdirSync(dir, { recursive: true });
@@ -86,7 +88,7 @@ describe('watchFolder', () => {
   it('starts watching a folder that is missing at the start once it is made', async () => {
     const parent = mkdtempSync(join(tmpdir(), 'watch-'));
     const dir = join(parent, 'styles');
-    const seen = start(dir, true);
+    const seen = await start(dir, true);
     mkdirSync(dir);
     expect(await waitFor(seen, '<again>')).toBe(true);
     await sleep(100);
