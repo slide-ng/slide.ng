@@ -45,3 +45,9 @@ When behavior, an option, a layout or a command changes, update the page in `doc
 ## Browser tests with multiple windows
 
 Bring the viewer to the front before checking a CSS transition. Chromium can pause transitions in background pages. Wait for the expected state with a timeout, then return focus to the presenter.
+
+## Pull request labels
+
+When GitHub requests a CI run for a pull request, Labeler reads the path rules in `.github/labeler.yml` from the default branch.
+It matches the source repository, branch and commit against open pull requests, including forks. It skips revisions that are already out of date at lookup time.
+Keep this job separate from the build. It has permission to write labels and must never run contributor code or read build artifacts.
