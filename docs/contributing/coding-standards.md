@@ -41,3 +41,7 @@ Prettier formats everything (`npm run format`) and ESLint checks the code (`npm 
 ## Documentation
 
 When behavior, an option, a layout or a command changes, update the page in `docs/` (and the README) in the same pull request. Say what is not done in `docs/STATUS.md`, not in code comments.
+
+## Browser tests with multiple windows
+
+Bring the viewer to the front before checking a CSS transition. Chromium can pause transitions in background pages. Wait for the expected state with a timeout, then return focus to the presenter.

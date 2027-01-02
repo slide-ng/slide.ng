@@ -255,12 +255,26 @@ export async function run({ t, open, press, hud, pathOf, windowGroup }) {
     `${await hud(presenter)} / ${await hud(viewer)}`,
   );
   await presenter.locator(`${main} .slide-ng-ghost-badge[data-click="5"]`).first().click();
-  await presenter.waitForTimeout(400);
+  // Background pages can pause CSS transitions. Check the viewer while it is visible.
+  await viewer.bringToFront();
+  await viewer.waitForFunction(
+    () => {
+      const part = document.getElementById('pr');
+      return (
+        part &&
+        getComputedStyle(part).opacity === '1' &&
+        document.querySelector('#hud')?.innerText.includes('clicks 5/6')
+      );
+    },
+    undefined,
+    { timeout: 5000 },
+  );
   t.ok(
     'click preview: a click on a badge jumps to its click in every window',
     (await hud(viewer)) === 'slide 1/2 clicks 5/6' && (await opacity(viewer, 'pr')) === 1,
     await hud(viewer),
   );
+  await presenter.bringToFront();
   t.ok(
     'click preview: a range on screen is marked where it ends',
     (await badges()) === '6' && (await state('#pr')).next,

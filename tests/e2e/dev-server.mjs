@@ -306,7 +306,7 @@ try {
   const stageRight = await page.locator('.stage').evaluate((e) => getComputedStyle(e).right);
   t.ok('the slide makes room for it', stageRight === '420px', stageRight);
   await page.locator('#editor-text').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
   await page.keyboard.type('\n\n<p id="from-editor">Typed in the editor</p>\n');
   t.ok(
     'what is typed is coloured too',
@@ -438,7 +438,7 @@ try {
   await page.goto(`${base}/3`);
   await page.waitForSelector('.monaco-editor', { timeout: 60000 });
   await page.locator('.monaco-editor').click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
   await page.keyboard.type('\nexport const edited = true;');
   let saved = false;
   for (let i = 0; i < 40 && !saved; i++) {
